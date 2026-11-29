@@ -63,8 +63,8 @@ export default function GiftCityPage() {
           { label: "GIFT City", href: "/services/investments/gift-city/" },
         ]}
         primaryCtaText="Inquire About GIFT City"
-        heroImage="/images/services/gift-city-skyline.jpg"
-        heroImageAlt="GIFT City International Financial Services Centre (GIFT IFSC) Skyline"
+        heroImage="/images/service-reference/card_global_investment@2x.png"
+        heroImageAlt="GIFT City International Financial Services Centre (GIFT IFSC) Global Investments"
       />
 
       {/* ── Section 1: What is GIFT City & GIFT IFSC? ── */}

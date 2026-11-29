@@ -58,8 +58,8 @@ export default function IndianInvestmentsPage() {
           { label: "Indian Investments", href: "/services/investments/indian-investments/" },
         ]}
         primaryCtaText="Explore Products"
-        heroImage="/images/services/indian-investments-map.jpg"
-        heroImageAlt="Indian Investment Growth and Rupee Capital Markets"
+        heroImage="/images/service-reference/card_india_investments@2x.png"
+        heroImageAlt="Indian Investment Growth, Mutual Funds and Rupee Capital Markets"
       />
 
       {/* ── Section 1: Introduction to Indian Markets ── */}
