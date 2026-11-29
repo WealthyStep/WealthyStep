@@ -48,7 +48,6 @@ export default function GlobalInvestmentsPage() {
       <ServiceHero
         badge="Global Investments"
         badgeIcon={Globe}
-        visualBadge="International Markets"
         title="Explore Global"
         highlightedTitle="Investment Opportunities"
         description="Discover international investment avenues and financial market opportunities through applicable investment channels and GIFT City IFSC."
@@ -58,6 +57,8 @@ export default function GlobalInvestmentsPage() {
           { label: "Global Investments", href: "/services/investments/global-investments/" },
         ]}
         primaryCtaText="Enquire About Global Avenues"
+        heroImage="/images/service-reference/card_global_investment@2x.png"
+        heroImageAlt="Global Investment Opportunities and International Mutual Funds through GIFT City IFSC"
       />
 
       {/* ── Section 1: Introduction to Global Investments ── */}

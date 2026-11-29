@@ -203,7 +203,13 @@ export function ServiceHero({
           {/* Right Column (5 cols): Visual Showcase Card */}
           <div className="lg:col-span-5 flex justify-center lg:justify-end">
             {heroImage ? (
-              <div className="relative w-full max-w-[440px] aspect-[16/11] rounded-3xl overflow-hidden border-2 border-white shadow-xl bg-gradient-to-br from-white via-gray-50/60 to-white flex items-center justify-center group">
+              <div
+                className={`relative w-full ${
+                  heroImage.endsWith(".png")
+                    ? "max-w-[440px] aspect-[662/624] rounded-3xl overflow-hidden border border-gray-100 shadow-xl bg-white"
+                    : "max-w-[440px] aspect-[16/11] rounded-3xl overflow-hidden border-2 border-white shadow-xl bg-gradient-to-br from-white via-gray-50/60 to-white"
+                } flex items-center justify-center group`}
+              >
                 <Image
                   src={heroImage}
                   alt={heroImageAlt || title}
@@ -211,7 +217,7 @@ export function ServiceHero({
                   sizes="(max-width: 1024px) 100vw, 440px"
                   className={
                     heroImage.endsWith(".png")
-                      ? "object-contain p-5 group-hover:scale-105 transition-transform duration-700 drop-shadow-xl"
+                      ? "object-contain p-1.5 sm:p-2 group-hover:scale-[1.02] transition-transform duration-500"
                       : "object-cover group-hover:scale-105 transition-transform duration-700"
                   }
                   priority
