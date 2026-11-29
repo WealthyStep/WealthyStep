@@ -48,6 +48,7 @@ export default function GlobalInvestmentsPage() {
       <ServiceHero
         badge="Global Investments"
         badgeIcon={Globe}
+        visualBadge="International Markets"
         title="Explore Global"
         highlightedTitle="Investment Opportunities"
         description="Discover international investment avenues and financial market opportunities through applicable investment channels and GIFT City IFSC."
@@ -57,9 +58,44 @@ export default function GlobalInvestmentsPage() {
           { label: "Global Investments", href: "/services/investments/global-investments/" },
         ]}
         primaryCtaText="Enquire About Global Avenues"
-        heroImage="/images/service-reference/card_global_investment@2x.png"
-        heroImageAlt="Global Investment Opportunities and International Mutual Funds through GIFT City IFSC"
       />
+
+      {/* ── Spotlight on GIFT City (Placed on Top as First Major Visual) ── */}
+      <section className="py-6 sm:py-8 bg-white">
+        <div className="container mx-auto max-w-[1240px] px-4 sm:px-6">
+          <div className="bg-gradient-to-br from-[#180D45] via-[#1E1156] to-[#0369A1] rounded-3xl p-6 sm:p-10 text-white relative overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-8 items-center shadow-xl">
+            <div className="relative z-10 lg:col-span-7">
+              <span className="text-xs font-bold text-sky-300 uppercase tracking-wider block mb-2">
+                Dedicated Spotlight
+              </span>
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-black font-heading leading-tight mb-4">
+                GIFT City International Financial Services Centre
+              </h2>
+              <p className="text-xs sm:text-sm text-gray-200 leading-relaxed mb-6">
+                Learn how GIFT IFSC in Gandhinagar, Gujarat provides a world-class financial ecosystem connecting domestic Indian investors and global markets under a unified international regulatory umbrella.
+              </p>
+              <Link
+                href="/services/investments/gift-city/"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-white text-navy text-xs sm:text-sm font-bold transition-all shadow-md hover:bg-gray-100"
+              >
+                <span>Explore Dedicated GIFT City Page</span>
+                <ArrowRight className="w-4 h-4 text-navy" />
+              </Link>
+            </div>
+            <div className="relative z-10 lg:col-span-5">
+              <div className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden border-2 border-white/20 shadow-2xl">
+                <Image
+                  src="/images/services/gift-city-skyline.jpg"
+                  alt="GIFT City IFSC Skyline in Gandhinagar"
+                  fill
+                  sizes="(max-width: 1024px) 100vw, 420px"
+                  className="object-cover"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* ── Section 1: Introduction to Global Investments ── */}
       <section className="py-8 md:py-10 bg-white">
@@ -214,43 +250,6 @@ export default function GlobalInvestmentsPage() {
 
           </div>
 
-        </div>
-      </section>
-
-      {/* ── Section 3: Spotlight on GIFT City ── */}
-      <section className="py-5 sm:py-6 bg-white">
-        <div className="container mx-auto max-w-[1240px] px-4 sm:px-6">
-          <div className="bg-gradient-to-br from-[#180D45] via-[#1E1156] to-[#0369A1] rounded-3xl p-6 sm:p-10 text-white relative overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="relative z-10 lg:col-span-7">
-              <span className="text-xs font-bold text-sky-300 uppercase tracking-wider block mb-2">
-                Dedicated Spotlight
-              </span>
-              <h2 className="text-2xl sm:text-3xl md:text-4xl font-black font-heading leading-tight mb-4">
-                GIFT City International Financial Services Centre
-              </h2>
-              <p className="text-xs sm:text-sm text-gray-200 leading-relaxed mb-6">
-                Learn how GIFT IFSC in Gandhinagar, Gujarat provides a world-class financial ecosystem connecting domestic Indian investors and global markets under a unified international regulatory umbrella.
-              </p>
-              <Link
-                href="/services/investments/gift-city/"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-white text-navy text-xs sm:text-sm font-bold transition-all shadow-md hover:bg-gray-100"
-              >
-                <span>Explore Dedicated GIFT City Page</span>
-                <ArrowRight className="w-4 h-4 text-navy" />
-              </Link>
-            </div>
-            <div className="relative z-10 lg:col-span-5">
-              <div className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden border-2 border-white/20 shadow-2xl">
-                <Image
-                  src="/images/services/gift-city-skyline.jpg"
-                  alt="GIFT City IFSC Skyline in Gandhinagar"
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 420px"
-                  className="object-cover"
-                />
-              </div>
-            </div>
-          </div>
         </div>
       </section>
 
