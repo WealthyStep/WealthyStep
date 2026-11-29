@@ -53,6 +53,7 @@ export default function GiftCityPage() {
         badge="GIFT IFSC · Gandhinagar"
         badgeIcon={Building2}
         visualBadge="Unified International Hub"
+        visualSecondaryBadge="IFSCA Framework"
         title="Discover Investment Opportunities"
         highlightedTitle="Through GIFT City"
         description="Explore GIFT City International Financial Services Centre (GIFT IFSC) and learn about its financial ecosystem, foreign currency products, and regulatory frameworks."
@@ -63,8 +64,8 @@ export default function GiftCityPage() {
           { label: "GIFT City", href: "/services/investments/gift-city/" },
         ]}
         primaryCtaText="Inquire About GIFT City"
-        heroImage="/images/service-reference/card_global_investment@2x.png"
-        heroImageAlt="GIFT City International Financial Services Centre (GIFT IFSC) Global Investments"
+        heroImage="/images/services/gift-city-skyline.jpg"
+        heroImageAlt="GIFT City International Financial Services Centre (GIFT IFSC) Gandhinagar"
       />
 
       {/* ── Section 1: What is GIFT City & GIFT IFSC? ── */}

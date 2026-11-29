@@ -53,6 +53,7 @@ export default function CommercialInsurancePage() {
         badge="Commercial &amp; Contractual Solutions"
         badgeIcon={Building2}
         visualBadge="Tender &amp; Workplace Security"
+        visualSecondaryBadge="Guarantees &amp; Liability"
         title="Commercial Insurance &amp;"
         highlightedTitle="Guarantee Solutions"
         description="Explore insurance and institutional guarantee products designed for businesses, infrastructure contractors, and corporate organizations."

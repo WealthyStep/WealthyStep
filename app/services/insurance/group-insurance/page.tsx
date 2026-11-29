@@ -53,6 +53,7 @@ export default function GroupInsurancePage() {
         badge="Corporate &amp; Enterprise Solutions"
         badgeIcon={Users}
         visualBadge="Employee Protection"
+        visualSecondaryBadge="Group Health &amp; Term"
         title="Group Insurance Solutions"
         highlightedTitle="for Organisations"
         description="Explore comprehensive insurance options designed for employee groups, corporate teams, and organisations to support workplace well-being."

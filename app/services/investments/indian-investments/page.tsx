@@ -49,6 +49,7 @@ export default function IndianInvestmentsPage() {
         badge="Indian Investments"
         badgeIcon={TrendingUp}
         visualBadge="Domestic Capital Markets"
+        visualSecondaryBadge="AMFI / SEBI Aligned"
         title="Explore India's"
         highlightedTitle="Investment Landscape"
         description="Discover investment products and opportunities available across India's growing financial markets through regulated distribution channels."
@@ -58,7 +59,7 @@ export default function IndianInvestmentsPage() {
           { label: "Indian Investments", href: "/services/investments/indian-investments/" },
         ]}
         primaryCtaText="Explore Products"
-        heroImage="/images/service-reference/card_india_investments@2x.png"
+        heroImage="/images/services/indian-investments-map.jpg"
         heroImageAlt="Indian Investment Growth, Mutual Funds and Rupee Capital Markets"
       />
 

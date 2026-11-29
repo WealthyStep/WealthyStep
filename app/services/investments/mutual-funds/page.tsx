@@ -54,6 +54,7 @@ export default function MutualFundsPage() {
         badge="AMFI Registered MFD"
         badgeIcon={Wallet}
         visualBadge="ARN-322891"
+        visualSecondaryBadge="AMFI Registered MFD"
         title="Explore Mutual Fund"
         highlightedTitle="Investments"
         description="Discover mutual fund schemes across different asset categories and investment approaches to support your long-term wealth creation journey."

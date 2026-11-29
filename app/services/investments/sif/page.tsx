@@ -53,6 +53,7 @@ export default function SifPage() {
         badge="SEBI Mutual Fund Framework"
         badgeIcon={Layers}
         visualBadge="Specialized Strategies"
+        visualSecondaryBadge="SEBI Regulated"
         title="Discover Specialized"
         highlightedTitle="Investment Funds (SIF)"
         description="Learn about Specialized Investment Funds, a distinct investment product category within SEBI's mutual fund framework designed for specific investment mandates."

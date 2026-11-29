@@ -21,6 +21,7 @@ interface ServiceHeroProps {
   secondaryCtaText?: string;
   secondaryCtaHref?: string;
   visualBadge?: string;
+  visualSecondaryBadge?: string;
   heroImage?: string;
   heroImageAlt?: string;
   trustPoints?: string[];
@@ -39,10 +40,16 @@ export function ServiceHero({
   secondaryCtaText = "Book a Call",
   secondaryCtaHref = "https://calendly.com/wealthystep-info/30min",
   visualBadge,
+  visualSecondaryBadge,
   heroImage,
   heroImageAlt,
   trustPoints,
 }: ServiceHeroProps) {
+  const isInvestment = breadcrumbs.some(
+    (b) => b.label.toLowerCase().includes("investment") || b.href.includes("investment")
+  );
+  const secondaryBadgeText =
+    visualSecondaryBadge || (isInvestment ? "Regulated Distribution" : "Comprehensive Cover");
   const colorMap = {
     blue: {
       badgeBg: "bg-sky-50",
@@ -223,15 +230,17 @@ export function ServiceHero({
                     >
                       {visualBadge}
                     </span>
-                    <span
-                      className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
-                        heroImage.endsWith(".png")
-                          ? "text-navy bg-white/80 border border-gray-200"
-                          : "bg-white/20 backdrop-blur-xs text-white"
-                      }`}
-                    >
-                      Comprehensive Cover
-                    </span>
+                    {secondaryBadgeText && (
+                      <span
+                        className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
+                          heroImage.endsWith(".png")
+                            ? "text-navy bg-white/80 border border-gray-200"
+                            : "bg-white/20 backdrop-blur-xs text-white"
+                        }`}
+                      >
+                        {secondaryBadgeText}
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
@@ -243,7 +252,7 @@ export function ServiceHero({
                   </div>
                   <div>
                     <span className="text-xs font-extrabold uppercase tracking-wider text-gray-400 block">
-                      Protected Solutions
+                      {visualBadge || (isInvestment ? "Institutional Advisory" : "Protected Solutions")}
                     </span>
                     <h3 className="text-base font-black text-navy leading-snug">
                       {title}

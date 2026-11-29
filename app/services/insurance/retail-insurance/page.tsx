@@ -54,6 +54,7 @@ export default function RetailInsurancePage() {
         badge="Retail Insurance Solutions"
         badgeIcon={HeartPulse}
         visualBadge="Individual &amp; Family Protection"
+        visualSecondaryBadge="Health, Term &amp; Life"
         title="Insurance Options for"
         highlightedTitle="Individuals &amp; Families"
         description="Explore comprehensive insurance products designed to protect your health, your family's financial stability, and long-term peace of mind."
