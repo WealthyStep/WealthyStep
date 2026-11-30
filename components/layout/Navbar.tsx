@@ -422,18 +422,7 @@ export function Navbar() {
                         >
                           <span className="flex items-center gap-2">
                             <Globe className="w-3.5 h-3.5 text-sky-600" />
-                            <span>Global Investments Overview</span>
-                          </span>
-                          <ChevronRight className="w-3.5 h-3.5 text-sky-600" />
-                        </Link>
-                        <Link
-                          href="/services/investments/gift-city/"
-                          onClick={() => setIsMobileMenuOpen(false)}
-                          className="flex items-center justify-between p-2.5 rounded-xl bg-sky-50/50 hover:bg-sky-50 text-xs font-bold text-navy min-h-[44px]"
-                        >
-                          <span className="flex items-center gap-2">
-                            <Globe className="w-3.5 h-3.5 text-sky-600" />
-                            <span>GIFT City (IFSC)</span>
+                            <span>Global Investments (GIFT City IFSC)</span>
                           </span>
                           <ChevronRight className="w-3.5 h-3.5 text-sky-600" />
                         </Link>

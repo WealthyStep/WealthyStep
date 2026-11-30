@@ -18,60 +18,55 @@ export function InvestmentsDropdown({ onItemClick }: InvestmentsDropdownProps) {
     >
       <div className="grid grid-cols-12 gap-6">
         
-        {/* ── Column 1: Global Investments (5 Cols) ── */}
+        {/* ── Column 1: Global Investments & GIFT City (5 Cols) ── */}
         <div className="col-span-5 flex flex-col justify-between border-r border-gray-100 pr-5">
           <div>
-            {/* Category Header (Clickable to Global Investments main page) */}
-            <Link
-              href="/services/investments/global-investments/"
-              onClick={onItemClick}
-              className="group flex items-center gap-2 mb-2"
-            >
-              <div className="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center border border-sky-100 group-hover:scale-105 transition-transform">
+            <div className="flex items-center gap-2 mb-2">
+              <div className="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center border border-sky-100">
                 <Globe className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-black text-navy leading-none group-hover:text-sky-600 transition-colors">
+                <h3 className="text-sm font-black text-navy leading-none">
                   Global Investments
                 </h3>
                 <span className="text-[10px] text-gray-500 font-medium">
-                  International Markets &amp; GIFT City
+                  International Markets &amp; GIFT IFSC
                 </span>
               </div>
-            </Link>
+            </div>
 
-            <p className="text-[11px] text-gray-500 leading-relaxed mb-4">
-              Explore investment opportunities through international financial markets and GIFT City IFSC.
+            <p className="text-[11px] text-gray-500 leading-relaxed mb-3">
+              Single unified gateway to international financial markets and GIFT City IFSC under IFSCA regulations.
             </p>
 
-            {/* Sub-item: GIFT City */}
+            {/* Single Unified Card: Global & GIFT City */}
             <Link
-              href="/services/investments/gift-city/"
+              href="/services/investments/global-investments/"
               onClick={onItemClick}
-              className="group block p-3.5 rounded-xl bg-gradient-to-br from-[#F5F9FD] to-white border border-sky-100/80 hover:border-sky-300 hover:shadow-xs transition-all"
+              className="group block p-3.5 rounded-xl bg-gradient-to-br from-[#F5F9FD] via-white to-sky-50/30 border border-sky-100/90 hover:border-sky-300 hover:shadow-xs transition-all"
             >
               <div className="flex items-start gap-3">
-                <div className="relative w-12 h-12 shrink-0 rounded-lg overflow-hidden border border-sky-200/80 shadow-2xs group-hover:scale-105 transition-transform">
+                <div className="relative w-14 h-14 shrink-0 rounded-xl overflow-hidden border border-sky-200 shadow-2xs group-hover:scale-105 transition-transform">
                   <Image
                     src="/images/services/gift-city-skyline.jpg"
                     alt="GIFT City International Finance Centre Skyline"
                     fill
-                    sizes="48px"
+                    sizes="56px"
                     className="object-cover"
                   />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-navy group-hover:text-sky-600 transition-colors">
-                      GIFT City
+                      Global &amp; GIFT City IFSC
                     </span>
                     <ArrowRight className="w-3.5 h-3.5 text-sky-500 transform group-hover:translate-x-1 transition-transform" />
                   </div>
                   <p className="text-[11px] text-gray-600 leading-tight mt-1">
-                    Explore opportunities through GIFT City International Financial Services Centre (GIFT IFSC).
+                    Multi-currency funds, overseas equities &amp; unified offshore jurisdiction.
                   </p>
-                  <span className="inline-block mt-2 text-[10px] font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md">
-                    Explore GIFT City &rarr;
+                  <span className="inline-block mt-2 text-[10px] font-bold text-sky-700 bg-sky-50 px-2.5 py-0.5 rounded-md border border-sky-200/60">
+                    Explore Global Opportunities &rarr;
                   </span>
                 </div>
               </div>
