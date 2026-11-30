@@ -2,7 +2,7 @@ import React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Metadata } from "next";
-import { TrendingUp, Layers, ArrowRight, ShieldCheck, CheckCircle2, Wallet, PieChart, Coins } from "lucide-react";
+import { TrendingUp, ArrowRight } from "lucide-react";
 import { ServiceHero } from "@/components/services/ServiceHero";
 import { ServiceFaq } from "@/components/services/ServiceFaq";
 import { ServiceCta } from "@/components/services/ServiceCta";
@@ -63,99 +63,8 @@ export default function IndianInvestmentsPage() {
         heroImageAlt="Indian Investment Growth, Mutual Funds and Rupee Capital Markets"
       />
 
-      {/* ── Section 1: Introduction to Indian Markets ── */}
-      <section className="py-6 sm:py-7 bg-white">
-        <div className="container mx-auto max-w-[1240px] px-4 sm:px-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            
-            <div className="lg:col-span-7">
-              <span className="text-xs font-bold text-emerald-600 uppercase tracking-wider block mb-2">
-                India&apos;s Economic Expansion
-              </span>
-              <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-navy font-heading leading-tight mb-4">
-                Participate in One of the World&apos;s Fastest-Growing Economies
-              </h2>
-              <p className="text-sm sm:text-base text-text-body leading-relaxed mb-4">
-                The Indian financial markets provide a robust, transparent, and technology-driven investment environment overseen by the Securities and Exchange Board of India (SEBI) and the Association of Mutual Funds in India (AMFI).
-              </p>
-              <p className="text-sm sm:text-base text-text-body leading-relaxed mb-6">
-                Whether you are seeking long-term capital growth through equity mutual funds, portfolio stability through fixed-income debt schemes, or specialized mandates via SIF, Indian markets offer diverse asset classes for every investment horizon.
-              </p>
-
-              <div className="grid grid-cols-2 gap-3 text-xs font-bold text-navy">
-                <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-100">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>SEBI Regulated Framework</span>
-                </div>
-                <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-100">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Digital RTA Execution</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="lg:col-span-5 flex justify-center">
-              {/* Domestic Capital Markets Architecture Card */}
-              <div className="relative w-full max-w-[420px] rounded-3xl bg-gradient-to-br from-[#0B1528] via-[#0F1F38] to-[#0A182E] p-6 sm:p-7 text-white border border-emerald-800/60 shadow-xl overflow-hidden">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
-                
-                <div className="flex items-center justify-between pb-4 mb-5 border-b border-white/10">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-lg bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
-                      <TrendingUp className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-white font-heading">Domestic Capital Ecosystem</h4>
-                      <p className="text-[11px] text-emerald-200/70">SEBI &amp; AMFI Aligned Distribution</p>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                    100% Digital
-                  </span>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between">
-                    <div>
-                      <p className="text-xs font-bold text-white">Equity &amp; Debt Mutual Funds</p>
-                      <p className="text-[10px] text-gray-400">Systematic investing (SIP) &amp; rupee cost averaging</p>
-                    </div>
-                    <span className="text-xs font-black text-emerald-300">AMFI MFD</span>
-                  </div>
-
-                  <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between">
-                    <div>
-                      <p className="text-xs font-bold text-white">Digital RTA Execution</p>
-                      <p className="text-[10px] text-gray-400">Direct integration with CAMS &amp; KFintech</p>
-                    </div>
-                    <span className="text-xs font-black text-sky-300">Paperless</span>
-                  </div>
-
-                  <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between">
-                    <div>
-                      <p className="text-xs font-bold text-white">Institutional Oversight</p>
-                      <p className="text-[10px] text-gray-400">Independent trustee oversight &amp; daily NAV</p>
-                    </div>
-                    <span className="text-xs font-black text-purple-300">SEBI Aligned</span>
-                  </div>
-                </div>
-
-                <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between text-[11px] text-gray-400">
-                  <span className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                    Transparent Distribution Model
-                  </span>
-                  <span className="text-emerald-300 font-bold">ARN - 322891</span>
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* ── Section 2: Two Dedicated Service Cards (Mutual Funds & SIF) ── */}
-      <section className="py-6 sm:py-7 bg-[#F8FAFC] border-t border-b border-gray-100">
+      {/* ── Core Pathways (Mutual Funds & SIF) ── */}
+      <section className="py-12 md:py-16 bg-white">
         <div className="container mx-auto max-w-[1240px] px-4 sm:px-6">
           
           <div className="text-center max-w-2xl mx-auto mb-6 sm:mb-8">
