@@ -21,19 +21,24 @@ export function InvestmentsDropdown({ onItemClick }: InvestmentsDropdownProps) {
         {/* ── Column 1: Global Investments & GIFT City (5 Cols) ── */}
         <div className="col-span-5 flex flex-col justify-between border-r border-gray-100 pr-5">
           <div>
-            <div className="flex items-center gap-2 mb-2">
-              <div className="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center border border-sky-100">
+            {/* Category Header (Clickable to Global Investments page) */}
+            <Link
+              href="/services/investments/global-investments/"
+              onClick={onItemClick}
+              className="group flex items-center gap-2 mb-2 cursor-pointer"
+            >
+              <div className="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center border border-sky-100 group-hover:scale-105 group-hover:bg-sky-100/70 transition-all">
                 <Globe className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-black text-navy leading-none">
+                <h3 className="text-sm font-black text-navy leading-none group-hover:text-sky-600 transition-colors">
                   Global Investments
                 </h3>
                 <span className="text-[10px] text-gray-500 font-medium">
                   International Markets &amp; GIFT IFSC
                 </span>
               </div>
-            </div>
+            </Link>
 
             <p className="text-[11px] text-gray-500 leading-relaxed mb-3">
               Single unified gateway to international financial markets and GIFT City IFSC under IFSCA regulations.
