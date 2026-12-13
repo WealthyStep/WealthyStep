@@ -123,10 +123,90 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
+    const primaryAccounts = accounts || [];
+    let mergedAccounts = primaryAccounts;
+
+    try {
+      const { data: auditRows } = await supabaseServer
+        .from("audit_logs")
+        .select("*")
+        .in("action", ["MUTUAL_FUNDS_ACCOUNT_SUBMITTED", "BSE_STAR_MF_APPLICATION_SUBMITTED"])
+        .order("created_at", { ascending: false });
+
+      if (auditRows && auditRows.length > 0) {
+        const primaryIds = new Set(primaryAccounts.map((a: any) => a.id));
+        const fallbackRows = auditRows
+          .filter((row: any) => row.details?.persistedVia === "audit_log_fallback" && !primaryIds.has(row.target_id || row.id))
+          .map((row: any) => ({
+            id: row.target_id || row.id,
+            full_name: row.details?.fullName || row.details?.full_name || "Applicant",
+            mobile: row.details?.mobile || "",
+            email: row.details?.email || "",
+            dob: row.details?.dob || "",
+            place_of_birth: row.details?.placeOfBirth || row.details?.place_of_birth || "",
+            occupation: row.details?.occupation || "Salaried",
+            present_address: row.details?.presentAddress || row.details?.present_address || "",
+            permanent_address: row.details?.permanentAddress || row.details?.permanent_address || "",
+            marital_status: row.details?.maritalStatus || row.details?.marital_status || "Single",
+            marriage_date: row.details?.marriageDate || row.details?.marriage_date || "",
+            blood_group: row.details?.bloodGroup || row.details?.blood_group || "",
+            is_kyc_done: row.details?.isKycDone || row.details?.is_kyc_done || "No",
+            aadhar_number: row.details?.aadharNumber || row.details?.aadhar_number || "",
+            pan_number: row.details?.panNumber || row.details?.pan || row.details?.pan_number || "",
+            aadhar_files: row.details?.aadharFiles || row.details?.aadhar_files || [],
+            pan_files: row.details?.panFiles || row.details?.pan_files || [],
+            bank_files: row.details?.bankFiles || row.details?.bank_files || [],
+            bank_name: row.details?.bankName || row.details?.bank_name || "",
+            bank_branch: row.details?.bankBranch || row.details?.bank_branch || "",
+            bank_address: row.details?.bankAddress || row.details?.bank_address || "",
+            account_number: row.details?.accountNumber || "",
+            account_type: row.details?.accountType || row.details?.account_type || "Savings",
+            bank_city: row.details?.bankCity || row.details?.bank_city || "",
+            pin_code: row.details?.pinCode || row.details?.pin_code || "",
+            micr_code: row.details?.micrCode || row.details?.micr_code || "",
+            ifsc_code: row.details?.ifscCode || row.details?.ifsc_code || "",
+            nominees_count: row.details?.nomineesCount || row.details?.nominees_count || 1,
+            nominees: row.details?.nominees || [],
+            client_note: row.details?.clientNote || row.details?.client_note || "",
+            declaration_accepted: true,
+            status: row.details?.status || "New",
+            priority: row.details?.priority || "Medium",
+            admin_notes: row.details?.admin_notes || "",
+            followup_notes: row.details?.followup_notes || [],
+            source: row.details?.source || "Mutual Funds Form (Fallback)",
+            ip_address: row.ip_address || "unknown",
+            user_agent: "",
+            created_at: row.created_at,
+            updated_at: row.created_at,
+          }))
+          .filter((a: any) => {
+            if (status && status !== "ALL" && a.status !== status) return false;
+            if (isKycDone && isKycDone !== "ALL" && a.is_kyc_done !== isKycDone) return false;
+            if (safeQuery) {
+              const qLower = safeQuery.toLowerCase();
+              return (
+                a.full_name?.toLowerCase().includes(qLower) ||
+                a.email?.toLowerCase().includes(qLower) ||
+                a.mobile?.includes(safeQuery) ||
+                a.pan_number?.toLowerCase().includes(qLower) ||
+                a.account_number?.includes(safeQuery)
+              );
+            }
+            return true;
+          });
+
+        if (fallbackRows.length > 0) {
+          mergedAccounts = [...primaryAccounts, ...fallbackRows].sort(
+            (a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+          );
+        }
+      }
+    } catch {}
+
     return NextResponse.json({
-      accounts: accounts || [],
-      total: accounts?.length || 0,
-      source: "primary_db",
+      accounts: mergedAccounts,
+      total: mergedAccounts.length,
+      source: mergedAccounts.length > primaryAccounts.length ? "primary_with_audit_fallback" : "primary_db",
     });
   } catch (err: any) {
     console.error("GET /api/admin/mutual-fund-accounts error:", err);

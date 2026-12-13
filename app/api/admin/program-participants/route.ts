@@ -117,8 +117,63 @@ export async function GET(request: Request) {
       );
     }
 
-    // Compute live metrics
-    const allItems = participants || [];
+    // Compute live metrics (including any audit_logs fallback participants)
+    const primaryItems = participants || [];
+    let allItems = primaryItems;
+
+    try {
+      const { data: auditRows } = await supabaseServer
+        .from("audit_logs")
+        .select("*")
+        .eq("action", "PARTICIPANT_SUBMISSION")
+        .order("created_at", { ascending: false });
+
+      if (auditRows && auditRows.length > 0) {
+        const primaryIds = new Set(primaryItems.map((p: any) => p.id));
+        const fallbackRows = auditRows
+          .filter((row: any) => !primaryIds.has(row.target_id || row.id))
+          .map((row: any) => ({
+            id: row.target_id || row.id,
+            name: row.details?.name || "Attendee",
+            email: row.details?.email || "",
+            mobile: row.details?.mobile || "",
+            age: row.details?.age || 0,
+            occupation: row.details?.occupation || "Salaried",
+            interested_in: row.details?.interested_in || [],
+            consent_given: row.details?.consent_given ?? true,
+            consent_text: row.details?.consent_text || "",
+            session_date: row.details?.session_date || "",
+            status: row.details?.status || "New",
+            notes: row.details?.notes || "",
+            source: row.details?.source || "Financial Freedom Awareness Program",
+            ip_address: row.ip_address,
+            created_at: row.created_at,
+            updated_at: row.created_at,
+          }))
+          .filter((p: any) => {
+            if (status && status !== "ALL" && p.status !== status) return false;
+            if (occupation && occupation !== "ALL" && p.occupation !== occupation) return false;
+            if (interest && interest !== "ALL" && !p.interested_in.includes(interest)) return false;
+            if (safeQuery) {
+              const q = safeQuery.toLowerCase();
+              return (
+                p.name.toLowerCase().includes(q) ||
+                p.email.toLowerCase().includes(q) ||
+                p.mobile.toLowerCase().includes(q) ||
+                p.notes.toLowerCase().includes(q)
+              );
+            }
+            return true;
+          });
+
+        if (fallbackRows.length > 0) {
+          allItems = [...primaryItems, ...fallbackRows].sort(
+            (a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+          );
+        }
+      }
+    } catch {}
+
     const metrics = {
       total: allItems.length,
       newCount: allItems.filter((p) => p.status === "New").length,

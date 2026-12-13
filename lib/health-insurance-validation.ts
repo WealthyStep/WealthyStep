@@ -12,6 +12,7 @@ export interface InsuredMember {
   gender: "Male" | "Female" | "Other" | "";
   height: string; // e.g. "172 cm" or "5 ft 8 in"
   weight: string; // e.g. "68 kg"
+  preExistingConditions?: string;
 }
 
 export interface HealthInsuranceProposalInput {
@@ -258,6 +259,7 @@ export function validateHealthInsuranceProposal(
         gender: m.gender || "",
         height: (m.height || "").trim(),
         weight: (m.weight || "").trim(),
+        preExistingConditions: (m.preExistingConditions || "").trim(),
       };
     });
 

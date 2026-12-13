@@ -134,19 +134,99 @@ export async function GET(request: Request) {
     }
 
     const allProposals = proposals || [];
+
+    // Also merge any fallback records from audit_logs that aren't in the primary table yet
+    let mergedProposals = allProposals;
+    try {
+      const { data: auditRows } = await supabaseServer
+        .from("audit_logs")
+        .select("*")
+        .eq("action", "HEALTH_INSURANCE_PROPOSAL")
+        .order("created_at", { ascending: false });
+
+      if (auditRows && auditRows.length > 0) {
+        const primaryIds = new Set(allProposals.map((p: any) => p.id));
+        const fallbackRows = auditRows
+          .filter((row: any) => !primaryIds.has(row.target_id || row.id))
+          .map((row: any) => ({
+            id: row.target_id || row.id,
+            proposer_name: row.details?.proposerName || "Applicant",
+            proposer_pan: row.details?.proposerPan || "",
+            proposer_dob: row.details?.proposerDob || "",
+            proposer_aadhar: row.details?.proposerAadhar || "",
+            proposer_mobile: row.details?.proposerMobile || "",
+            proposer_email: row.details?.proposerEmail || "",
+            proposer_address: row.details?.proposerAddress || "",
+            employment_status: row.details?.employmentStatus || "Salaried",
+            corporate_email: row.details?.corporateEmail || "",
+            policy_type: row.details?.policyType || "New Policy",
+            adults_count: row.details?.adultsCount || 1,
+            kids_count: row.details?.kidsCount || 0,
+            members: row.details?.members || [],
+            insured_email: row.details?.insuredEmail || "",
+            insured_mobile: row.details?.insuredMobile || "",
+            has_pre_existing_illness: Boolean(row.details?.hasPreExistingIllness),
+            pre_existing_details: row.details?.preExistingDetails || "",
+            has_tobacco_alcohol_habits: Boolean(row.details?.hasTobaccoAlcoholHabits),
+            habits_details: row.details?.habitsDetails || "",
+            current_address: row.details?.currentAddress || "",
+            nominee_name: row.details?.nomineeName || "",
+            nominee_dob: row.details?.nomineeDob || "",
+            nominee_relation: row.details?.nomineeRelation || "",
+            nominee_address: row.details?.finalNomineeAddress || "",
+            nominee_mobile: row.details?.nomineeMobile || "",
+            nominee_email: row.details?.nomineeEmail || "",
+            nominee_bank_name: row.details?.nomineeBankName || "",
+            nominee_bank_account_name: row.details?.nomineeBankAccountName || "",
+            nominee_bank_ifsc: row.details?.nomineeBankIfsc || "",
+            nominee_bank_account_number: row.details?.nomineeBankAccountNumber || "",
+            nominee_bank_account_type: row.details?.nomineeBankAccountType || "Savings",
+            status: row.details?.status || "New",
+            priority: row.details?.priority || "Medium",
+            notes: row.details?.notes || "",
+            followup_notes: row.details?.followup_notes || [],
+            source: row.details?.source || "Health Insurance Form (Fallback)",
+            ip_address: row.ip_address,
+            created_at: row.created_at,
+            updated_at: row.created_at,
+          }))
+          .filter((p: any) => {
+            if (status && status !== "ALL" && p.status !== status) return false;
+            if (policyType && policyType !== "ALL" && p.policy_type !== policyType) return false;
+            if (safeQuery) {
+              const q = safeQuery.toLowerCase();
+              return (
+                p.proposer_name.toLowerCase().includes(q) ||
+                p.proposer_email.toLowerCase().includes(q) ||
+                p.proposer_mobile.toLowerCase().includes(q) ||
+                p.proposer_pan.toLowerCase().includes(q) ||
+                p.nominee_name.toLowerCase().includes(q)
+              );
+            }
+            return true;
+          });
+
+        if (fallbackRows.length > 0) {
+          mergedProposals = [...allProposals, ...fallbackRows].sort(
+            (a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+          );
+        }
+      }
+    } catch {}
+
     const metrics = {
-      total: allProposals.length,
-      newCount: allProposals.filter((p) => p.status === "New").length,
-      inReviewCount: allProposals.filter((p) => p.status === "In Review").length,
-      quotedCount: allProposals.filter((p) => p.status === "Quotation Sent").length,
-      issuedCount: allProposals.filter((p) => p.status === "Policy Issued").length,
+      total: mergedProposals.length,
+      newCount: mergedProposals.filter((p) => p.status === "New").length,
+      inReviewCount: mergedProposals.filter((p) => p.status === "In Review").length,
+      quotedCount: mergedProposals.filter((p) => p.status === "Quotation Sent").length,
+      issuedCount: mergedProposals.filter((p) => p.status === "Policy Issued").length,
     };
 
     return NextResponse.json({
-      proposals: allProposals,
+      proposals: mergedProposals,
       metrics,
-      count: allProposals.length,
-      source: "database",
+      count: mergedProposals.length,
+      source: mergedProposals.length > allProposals.length ? "database_with_audit_fallback" : "database",
     });
   } catch (err: any) {
     console.error("Unexpected error in GET /api/admin/insurance-proposals:", err);

@@ -1294,8 +1294,8 @@ END:VCARD`;
                         }`}
                       >
                         <div>
-                          <p className="text-xs font-bold">No, I Don&apos;t have</p>
-                          <p className="text-[10px] sm:text-[11px] text-gray-500 mt-0.5">No chronic health issues or surgeries</p>
+                          <p className="text-xs font-bold">No, None Declared</p>
+                          <p className="text-[10px] sm:text-[11px] text-gray-500 mt-0.5">No chronic health issues or surgeries for any member</p>
                         </div>
                         {!formData.hasPreExistingIllness && <Check className="w-4 h-4 text-emerald-600 stroke-[3]" />}
                       </button>
@@ -1310,7 +1310,7 @@ END:VCARD`;
                         }`}
                       >
                         <div>
-                          <p className="text-xs font-bold">Yes, I Have</p>
+                          <p className="text-xs font-bold">Yes, Declared</p>
                           <p className="text-[10px] sm:text-[11px] text-gray-500 mt-0.5">BP, Diabetes, Thyroid, Asthma, Surgeries, etc.</p>
                         </div>
                         {formData.hasPreExistingIllness && <Check className="w-4 h-4 text-amber-600 stroke-[3]" />}
@@ -1318,21 +1318,62 @@ END:VCARD`;
                     </div>
 
                     {formData.hasPreExistingIllness && (
-                      <div className="mt-2 animate-fade-in space-y-1">
+                      <div className="mt-3 animate-fade-in space-y-2.5">
                         <label className="block text-xs font-bold text-gray-700">
-                          Specify Conditions and Duration <span className="text-rose-500">*</span>
+                          Specify Conditions &amp; Duration per Covered Member <span className="text-rose-500">*</span>
                         </label>
-                        <textarea
-                          rows={2}
-                          placeholder="e.g. Hypertension since 2021 (under Telmisartan 40mg), or Gallbladder surgery in 2020."
-                          value={formData.preExistingDetails || ""}
-                          onChange={(e) => handleInputChange("preExistingDetails", e.target.value)}
-                          className={`w-full min-h-[72px] p-3 rounded-xl border text-xs sm:text-sm transition-all focus:outline-none resize-none ${
-                            fieldErrors.preExistingDetails
-                              ? "border-rose-400 bg-rose-50/20 text-rose-950"
-                              : "border-gray-200 focus:border-[#180D45]"
-                          }`}
-                        />
+
+                        <div className="space-y-2.5">
+                          {(formData.members || []).map((member, mIdx) => {
+                            const memberLabel = `${member.role}${member.relation && member.relation !== "Self" ? ` (${member.relation})` : ""}${member.fullName ? ` — ${member.fullName}` : ""}`;
+                            return (
+                              <div
+                                key={member.id || mIdx}
+                                className="p-3 rounded-xl bg-amber-50/30 border border-amber-200/80 space-y-1.5"
+                              >
+                                <div className="flex items-center justify-between">
+                                  <span className="text-xs font-bold text-navy">{memberLabel}</span>
+                                  <span className="text-[10px] font-semibold text-gray-500">
+                                    Leave blank if none for this member
+                                  </span>
+                                </div>
+                                <input
+                                  type="text"
+                                  placeholder={`e.g. BP since 2021, Thyroid since 2019 (or leave blank if healthy)`}
+                                  value={member.preExistingConditions || ""}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    const updatedMembers = (formData.members || []).map((m, idx) =>
+                                      idx === mIdx ? { ...m, preExistingConditions: val } : m
+                                    );
+                                    const combinedSummary = updatedMembers
+                                      .filter((m) => (m.preExistingConditions || "").trim().length > 0)
+                                      .map((m) => {
+                                        const label = `${m.role}${m.relation && m.relation !== "Self" ? ` (${m.relation})` : ""}${m.fullName ? ` - ${m.fullName}` : ""}`;
+                                        return `${label}: ${(m.preExistingConditions || "").trim()}`;
+                                      })
+                                      .join(" | ");
+
+                                    setFormData((prev) => ({
+                                      ...prev,
+                                      members: updatedMembers,
+                                      preExistingDetails: combinedSummary,
+                                    }));
+                                    if (combinedSummary && fieldErrors.preExistingDetails) {
+                                      setFieldErrors((prev) => {
+                                        const next = { ...prev };
+                                        delete next.preExistingDetails;
+                                        return next;
+                                      });
+                                    }
+                                  }}
+                                  className="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-xs sm:text-sm focus:outline-none focus:border-[#180D45]"
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+
                         {fieldErrors.preExistingDetails && (
                           <p className="text-[11px] text-rose-600 font-semibold">{fieldErrors.preExistingDetails}</p>
                         )}
