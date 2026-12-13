@@ -13,6 +13,7 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const query = (searchParams.get("q") || "").trim();
+    const safeQuery = query.replace(/[,()\\]/g, "");
     const status = (searchParams.get("status") || "").trim();
     const policyType = (searchParams.get("policyType") || "").trim();
 
@@ -27,9 +28,9 @@ export async function GET(request: Request) {
     if (policyType && policyType !== "ALL") {
       dbQuery = dbQuery.eq("policy_type", policyType);
     }
-    if (query) {
+    if (safeQuery) {
       dbQuery = dbQuery.or(
-        `proposer_name.ilike.%${query}%,proposer_email.ilike.%${query}%,proposer_mobile.ilike.%${query}%,proposer_pan.ilike.%${query}%,nominee_name.ilike.%${query}%`
+        `proposer_name.ilike.%${safeQuery}%,proposer_email.ilike.%${safeQuery}%,proposer_mobile.ilike.%${safeQuery}%,proposer_pan.ilike.%${safeQuery}%,nominee_name.ilike.%${safeQuery}%`
       );
     }
 

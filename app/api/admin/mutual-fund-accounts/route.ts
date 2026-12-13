@@ -13,6 +13,7 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const query = (searchParams.get("q") || "").trim();
+    const safeQuery = query.replace(/[,()\\]/g, "");
     const status = (searchParams.get("status") || "").trim();
     const isKycDone = (searchParams.get("isKycDone") || "").trim();
 
@@ -27,9 +28,9 @@ export async function GET(request: Request) {
     if (isKycDone && isKycDone !== "ALL") {
       dbQuery = dbQuery.eq("is_kyc_done", isKycDone);
     }
-    if (query) {
+    if (safeQuery) {
       dbQuery = dbQuery.or(
-        `full_name.ilike.%${query}%,email.ilike.%${query}%,mobile.ilike.%${query}%,pan_number.ilike.%${query}%,account_number.ilike.%${query}%`
+        `full_name.ilike.%${safeQuery}%,email.ilike.%${safeQuery}%,mobile.ilike.%${safeQuery}%,pan_number.ilike.%${safeQuery}%,account_number.ilike.%${safeQuery}%`
       );
     }
 

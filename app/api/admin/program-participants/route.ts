@@ -13,6 +13,7 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const query = (searchParams.get("q") || "").trim();
+    const safeQuery = query.replace(/[,()\\]/g, "");
     const status = (searchParams.get("status") || "").trim();
     const occupation = (searchParams.get("occupation") || "").trim();
     const interest = (searchParams.get("interest") || "").trim();
@@ -31,9 +32,9 @@ export async function GET(request: Request) {
     if (interest && interest !== "ALL") {
       dbQuery = dbQuery.contains("interested_in", [interest]);
     }
-    if (query) {
+    if (safeQuery) {
       dbQuery = dbQuery.or(
-        `name.ilike.%${query}%,email.ilike.%${query}%,mobile.ilike.%${query}%,notes.ilike.%${query}%`
+        `name.ilike.%${safeQuery}%,email.ilike.%${safeQuery}%,mobile.ilike.%${safeQuery}%,notes.ilike.%${safeQuery}%`
       );
     }
 

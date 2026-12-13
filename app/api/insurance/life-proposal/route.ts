@@ -153,45 +153,50 @@ export async function POST(request: Request) {
     ]);
 
     // 6. Database Insertion with Fail-Safe Fallbacks
+    const resolvedNomineeAddress =
+      sanitized.nomineeAddress ||
+      (sanitized.nomineeAddressOption === "Address is different than proposer and insured person"
+        ? sanitized.nomineeCustomAddress
+        : sanitized.currentAddress) ||
+      sanitized.currentAddress;
+
     try {
       const { data: inserted, error: dbError } = await supabaseServer
         .from("life_insurance_proposals")
         .insert({
-          proposal_ref: recordId,
           full_name: sanitized.fullName,
           proposer_email: sanitized.proposerEmail,
           proposer_mobile: sanitized.proposerMobile,
-          marital_status: sanitized.maritalStatus,
+          marital_status: sanitized.maritalStatus || "Single",
           dob: sanitized.dob,
-          qualification: sanitized.qualification,
+          qualification: sanitized.qualification || "Graduate",
           height: sanitized.height,
-          weight: sanitized.weight,
+          weight: Number(sanitized.weight) || 0,
           mother_full_name: sanitized.motherFullName,
           father_full_name: sanitized.fatherFullName,
-          employment_type: sanitized.employmentType,
-          has_existing_policies: sanitized.hasExistingPolicies,
-          existing_coverage: sanitized.existingCoverage,
+          employment_type: sanitized.employmentType || "Salaried Employee",
+          has_existing_policies: Boolean(sanitized.hasExistingPolicies),
+          existing_coverage: sanitized.existingCoverage || "0",
           current_address: sanitized.currentAddress,
 
-          company_name: sanitized.companyName,
-          designation: sanitized.designation,
+          company_name: sanitized.companyName || "",
+          designation: sanitized.designation || "",
           company_email: sanitized.companyEmail || "",
-          industry: sanitized.industry,
-          annual_income: sanitized.annualIncome,
+          industry: sanitized.industry || "",
+          annual_income: sanitized.annualIncome || "",
 
-          has_pre_existing_illness: sanitized.hasPreExistingIllness,
+          has_pre_existing_illness: Boolean(sanitized.hasPreExistingIllness),
           pre_existing_details: sanitized.preExistingDetails || "",
-          is_smoker: sanitized.isSmoker,
-          is_drinker: sanitized.isDrinker,
-          chews_tobacco: sanitized.chewsTobacco,
+          is_smoker: Boolean(sanitized.isSmoker),
+          is_drinker: Boolean(sanitized.isDrinker),
+          chews_tobacco: Boolean(sanitized.chewsTobacco),
 
           nominee_name: sanitized.nomineeName,
-          is_nominee_minor: sanitized.isNomineeMinor,
-          nominee_relation: sanitized.nomineeRelation,
+          is_nominee_minor: Boolean(sanitized.isNomineeMinor),
+          nominee_relation: sanitized.nomineeRelation || "Spouse",
           nominee_dob: sanitized.nomineeDob,
-          nominee_address_option: sanitized.nomineeAddressOption,
-          nominee_custom_address: sanitized.nomineeCustomAddress || "",
-          nominee_address: sanitized.nomineeAddress,
+          nominee_address_option: sanitized.nomineeAddressOption || "Same as Insured person address",
+          nominee_address: resolvedNomineeAddress,
           nominee_mobile: sanitized.nomineeMobile,
           nominee_email: sanitized.nomineeEmail,
           nominee_bank_name: sanitized.nomineeBankName || "",
@@ -217,10 +222,13 @@ export async function POST(request: Request) {
           other_files: uploadedOtherFiles,
           client_notes: sanitized.clientNotes || "",
 
-          consent_contact_accepted: sanitized.consentContactAccepted,
-          consent_disclosure_accepted: sanitized.consentDisclosureAccepted,
-          status: "new",
-          notes: "",
+          consent_contact_accepted: Boolean(sanitized.consentContactAccepted),
+          consent_disclosure_accepted: Boolean(sanitized.consentDisclosureAccepted),
+          status: "New",
+          priority: "Medium",
+          admin_notes: "",
+          followup_notes: [],
+          source: "Life Insurance Form",
           ip_address: ipAddress,
           user_agent: userAgent,
           created_at: submissionTime,
@@ -244,7 +252,7 @@ export async function POST(request: Request) {
       persistedVia = "audit_log_fallback";
     }
 
-    // 6. Record in Audit Log (Full payload so fallback dashboard has 100% of fields)
+    // 6. Record in Audit Log (Full payload with B2 file keys so fallback dashboard has 100% of fields)
     try {
       await recordAuditLog({
         actor: sanitized.proposerEmail || "applicant",
@@ -253,6 +261,14 @@ export async function POST(request: Request) {
         targetId: proposalId,
         details: {
           ...sanitized,
+          nomineeAddress: resolvedNomineeAddress,
+          aadharFiles: uploadedAadharFiles,
+          panFiles: uploadedPanFiles,
+          selfieFiles: uploadedSelfieFiles,
+          chequeFiles: uploadedChequeFiles,
+          companyIdFiles: uploadedCompanyIdFiles,
+          payslipFiles: uploadedPayslipFiles,
+          otherFiles: uploadedOtherFiles,
           persistedVia,
           submissionTime,
         },

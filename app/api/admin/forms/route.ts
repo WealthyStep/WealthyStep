@@ -19,7 +19,7 @@ export async function GET(request: Request) {
 
       supabaseServer
         .from("life_insurance_proposals")
-        .select("id, proposer_name, status, created_at", { count: "exact" })
+        .select("id, full_name, status, created_at", { count: "exact" })
         .order("created_at", { ascending: false })
         .limit(1),
 
@@ -64,7 +64,7 @@ export async function GET(request: Request) {
           lifeRes.status === "fulfilled" && lifeRes.value.data?.[0]
             ? {
                 id: lifeRes.value.data[0].id,
-                name: lifeRes.value.data[0].proposer_name,
+                name: lifeRes.value.data[0].full_name,
                 status: lifeRes.value.data[0].status,
                 createdAt: lifeRes.value.data[0].created_at,
               }
