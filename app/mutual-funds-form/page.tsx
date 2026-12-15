@@ -312,7 +312,53 @@ export default function BseStarMutualFundFormPage() {
     });
   };
 
-  // File Upload Helper (supports instant replacement for single files)
+  // Helper: Client-side image compression to ensure fast uploads & stay well below 4.5MB serverless payload limit
+  const compressImageFile = (file: File): Promise<string> => {
+    return new Promise((resolve) => {
+      if (!file.type.startsWith("image/") || file.type === "image/gif") {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve((e.target?.result as string) || "");
+        reader.onerror = () => resolve("");
+        reader.readAsDataURL(file);
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new window.Image();
+        img.onload = () => {
+          const MAX_DIM = 1400;
+          let width = img.width;
+          let height = img.height;
+          if (width > MAX_DIM || height > MAX_DIM) {
+            if (width > height) {
+              height = Math.round((height * MAX_DIM) / width);
+              width = MAX_DIM;
+            } else {
+              width = Math.round((width * MAX_DIM) / height);
+              height = MAX_DIM;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL("image/jpeg", 0.78));
+          } else {
+            resolve((e.target?.result as string) || "");
+          }
+        };
+        img.onerror = () => resolve((e.target?.result as string) || "");
+        img.src = (e.target?.result as string) || "";
+      };
+      reader.onerror = () => resolve("");
+      reader.readAsDataURL(file);
+    });
+  };
+
+  // File Upload Helper (supports instant replacement for single files + automatic image compression)
   const handleFileUpload = (
     field: "aadharFiles" | "panFiles" | "bankFiles",
     files: FileList | null,
@@ -334,7 +380,7 @@ export default function BseStarMutualFundFormPage() {
       filesToRead = Array.from(files).slice(0, availableSlots);
     }
 
-    filesToRead.forEach((file) => {
+    filesToRead.forEach(async (file) => {
       if (file.size > MAX_FILE_SIZE_BYTES) {
         alert(`File "${file.name}" exceeds the 10 MB limit. Please compress or choose a smaller file.`);
         return;
@@ -346,23 +392,21 @@ export default function BseStarMutualFundFormPage() {
         return;
       }
 
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const base64 = e.target?.result as string;
-        const newFileMeta: BseStarFileMeta = {
-          id: `file-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-          fileName: file.name,
-          fileType: file.type || "application/octet-stream",
-          fileSize: file.size,
-          base64: base64,
-        };
+      const base64 = await compressImageFile(file);
+      if (!base64) return;
 
-        setFormData((prev) => ({
-          ...prev,
-          [field]: maxCount === 1 ? [newFileMeta] : [...(prev[field] || []), newFileMeta],
-        }));
+      const newFileMeta: BseStarFileMeta = {
+        id: `file-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+        fileName: file.name,
+        fileType: file.type.startsWith("image/") ? "image/jpeg" : (file.type || "application/octet-stream"),
+        fileSize: Math.round((base64.length * 3) / 4),
+        base64,
       };
-      reader.readAsDataURL(file);
+
+      setFormData((prev) => ({
+        ...prev,
+        [field]: maxCount === 1 ? [newFileMeta] : [...(prev[field] || []), newFileMeta],
+      }));
     });
   };
 
@@ -455,21 +499,56 @@ export default function BseStarMutualFundFormPage() {
         ...formData,
         turnstileToken: turnstileToken || "fallback-token",
       };
+      const payloadBody = JSON.stringify(payload);
 
-      const response = await fetch("/api/mutual-funds/account-opening/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      // Guard against Vercel's 4.5MB serverless payload limit
+      if (payloadBody.length > 4.2 * 1024 * 1024) {
+        setGlobalError(
+          "Total attached files exceed the 4 MB upload limit. Please compress or upload smaller PDFs/images and try again."
+        );
+        setIsSubmitting(false);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
 
-      const data = await response.json();
+      const submitRequest = () =>
+        fetch("/api/mutual-funds/account-opening/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: payloadBody,
+        });
+
+      let response: Response;
+      try {
+        response = await submitRequest();
+      } catch {
+        // Automatic single retry after 1.2s for transient mobile/network drops
+        await new Promise((r) => setTimeout(r, 1200));
+        response = await submitRequest();
+      }
+
+      const rawText = await response.text();
+      let data: any = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
+      }
 
       if (!response.ok) {
+        if (response.status === 413) {
+          setGlobalError(
+            "Uploaded files are too large for a single submission. Please upload smaller or compressed PDFs/images."
+          );
+          setIsSubmitting(false);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
         if (data.field === "turnstile") {
           setTurnstileFailed(true);
           setTurnstileToken("fallback-token");
         }
-        setGlobalError(data.error || "Failed to submit details. Please try again.");
+        setGlobalError(data.error || `Submission failed (HTTP ${response.status}). Please try again.`);
         if (data.errors) {
           setFieldErrors(data.errors);
         }

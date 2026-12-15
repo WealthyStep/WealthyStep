@@ -445,21 +445,54 @@ export default function LifeInsuranceFormPage() {
         ...formData,
         turnstileToken: turnstileToken || "fallback-token",
       };
+      const payloadBody = JSON.stringify(payload);
 
-      const response = await fetch("/api/insurance/life-proposal/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      if (payloadBody.length > 4.2 * 1024 * 1024) {
+        setGlobalError(
+          "Total attached files exceed the 4 MB upload limit. Please compress or upload smaller PDFs/images and try again."
+        );
+        setIsSubmitting(false);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
 
-      const data = await response.json();
+      const submitRequest = () =>
+        fetch("/api/insurance/life-proposal/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: payloadBody,
+        });
+
+      let response: Response;
+      try {
+        response = await submitRequest();
+      } catch {
+        await new Promise((r) => setTimeout(r, 1200));
+        response = await submitRequest();
+      }
+
+      const rawText = await response.text();
+      let data: any = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
+      }
 
       if (!response.ok) {
+        if (response.status === 413) {
+          setGlobalError(
+            "Uploaded files are too large for a single submission. Please upload smaller or compressed PDFs/images."
+          );
+          setIsSubmitting(false);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
         if (data.field === "turnstile") {
           setTurnstileFailed(true);
           setTurnstileToken("fallback-token");
         }
-        setGlobalError(data.error || "Failed to submit proposal. Please try again.");
+        setGlobalError(data.error || `Submission failed (HTTP ${response.status}). Please try again.`);
         if (data.errors) {
           setFieldErrors(data.errors);
         }
