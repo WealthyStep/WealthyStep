@@ -140,57 +140,80 @@ export async function POST(request: Request) {
     let persistedVia = "primary_db";
 
     // 5. Database Insertion with Fail-Safe Fallbacks
+    const baseHealthPayload = {
+      proposer_name: sanitized.proposerName,
+      proposer_pan: sanitized.proposerPan,
+      proposer_dob: sanitized.proposerDob,
+      proposer_aadhar: sanitized.proposerAadhar || "",
+      proposer_mobile: sanitized.proposerMobile,
+      proposer_email: sanitized.proposerEmail,
+      proposer_address: sanitized.proposerAddress,
+      employment_status: sanitized.employmentStatus,
+      corporate_email: sanitized.corporateEmail || "",
+      policy_type: sanitized.policyType,
+      adults_count: sanitized.adultsCount,
+      kids_count: sanitized.kidsCount,
+      relation_adult_2: sanitized.relationAdult2 || "",
+      relation_kids: sanitized.relationKids || "",
+      members: sanitized.members || [],
+      insured_email: sanitized.insuredEmail,
+      insured_mobile: sanitized.insuredMobile,
+      has_pre_existing_illness: sanitized.hasPreExistingIllness,
+      pre_existing_details: sanitized.preExistingDetails || "",
+      has_tobacco_alcohol_habits: sanitized.hasTobaccoAlcoholHabits,
+      habits_details: sanitized.habitsDetails || "",
+      current_address: sanitized.currentAddress,
+      nominee_name: sanitized.nomineeName,
+      nominee_dob: sanitized.nomineeDob,
+      nominee_relation: sanitized.nomineeRelation || "",
+      nominee_address: finalNomineeAddress,
+      nominee_mobile: sanitized.nomineeMobile,
+      nominee_email: sanitized.nomineeEmail,
+      nominee_bank_name: sanitized.nomineeBankName,
+      nominee_bank_account_name: sanitized.nomineeBankAccountName,
+      nominee_bank_ifsc: sanitized.nomineeBankIfsc,
+      nominee_bank_account_number: sanitized.nomineeBankAccountNumber,
+      nominee_bank_account_type: sanitized.nomineeBankAccountType,
+      consent_contact_accepted: sanitized.consentContactAccepted,
+      consent_disclosure_accepted: sanitized.consentDisclosureAccepted,
+      status: "New",
+      priority: "Medium",
+      notes: "",
+      followup_notes: [],
+      source: "Health Insurance Form",
+      ip_address: ipAddress,
+      user_agent: userAgent,
+      created_at: submissionTime,
+      updated_at: submissionTime,
+    };
+
     try {
-      const { data: inserted, error: dbError } = await supabaseServer
+      let { data: inserted, error: dbError } = await supabaseServer
         .from("health_insurance_proposals")
         .insert({
-          proposer_name: sanitized.proposerName,
-          proposer_pan: sanitized.proposerPan,
-          proposer_dob: sanitized.proposerDob,
-          proposer_aadhar: sanitized.proposerAadhar || "",
-          proposer_mobile: sanitized.proposerMobile,
-          proposer_email: sanitized.proposerEmail,
-          proposer_address: sanitized.proposerAddress,
-          employment_status: sanitized.employmentStatus,
-          corporate_email: sanitized.corporateEmail || "",
-          policy_type: sanitized.policyType,
-          adults_count: sanitized.adultsCount,
-          kids_count: sanitized.kidsCount,
-          relation_adult_2: sanitized.relationAdult2 || "",
-          relation_kids: sanitized.relationKids || "",
-          members: sanitized.members || [],
-          insured_email: sanitized.insuredEmail,
-          insured_mobile: sanitized.insuredMobile,
-          has_pre_existing_illness: sanitized.hasPreExistingIllness,
-          pre_existing_details: sanitized.preExistingDetails || "",
-          has_tobacco_alcohol_habits: sanitized.hasTobaccoAlcoholHabits,
-          habits_details: sanitized.habitsDetails || "",
-          current_address: sanitized.currentAddress,
-          nominee_name: sanitized.nomineeName,
-          nominee_dob: sanitized.nomineeDob,
-          nominee_relation: sanitized.nomineeRelation || "",
-          nominee_address: finalNomineeAddress,
-          nominee_mobile: sanitized.nomineeMobile,
-          nominee_email: sanitized.nomineeEmail,
-          nominee_bank_name: sanitized.nomineeBankName,
-          nominee_bank_account_name: sanitized.nomineeBankAccountName,
-          nominee_bank_ifsc: sanitized.nomineeBankIfsc,
-          nominee_bank_account_number: sanitized.nomineeBankAccountNumber,
-          nominee_bank_account_type: sanitized.nomineeBankAccountType,
-          consent_contact_accepted: sanitized.consentContactAccepted,
-          consent_disclosure_accepted: sanitized.consentDisclosureAccepted,
-          status: "New",
-          priority: "Medium",
-          notes: "",
-          followup_notes: [],
-          source: "Health Insurance Form",
-          ip_address: ipAddress,
-          user_agent: userAgent,
-          created_at: submissionTime,
-          updated_at: submissionTime,
+          ...baseHealthPayload,
+          company_name: sanitized.companyName || "",
+          employment_id: sanitized.employmentId || "",
         })
         .select("id")
         .single();
+
+      // Fail-safe if company_name / employment_id columns haven't been added to live Supabase yet
+      if (
+        dbError &&
+        (dbError.code === "PGRST204" ||
+          dbError.code === "42703" ||
+          dbError.message?.includes("company_name") ||
+          dbError.message?.includes("employment_id"))
+      ) {
+        const retryRes = await supabaseServer
+          .from("health_insurance_proposals")
+          .insert(baseHealthPayload)
+          .select("id")
+          .single();
+        inserted = retryRes.data;
+        dbError = retryRes.error;
+      }
 
       if (dbError) {
         throw dbError;
@@ -229,6 +252,8 @@ export async function POST(request: Request) {
           proposerName: sanitized.proposerName,
           proposerPan: sanitized.proposerPan,
           proposerMobile: sanitized.proposerMobile,
+          companyName: sanitized.companyName || "",
+          employmentId: sanitized.employmentId || "",
           policyType: sanitized.policyType,
           adultsCount: sanitized.adultsCount,
           kidsCount: sanitized.kidsCount,
@@ -249,6 +274,8 @@ export async function POST(request: Request) {
         proposerEmail: sanitized.proposerEmail,
         proposerAddress: sanitized.proposerAddress,
         employmentStatus: sanitized.employmentStatus,
+        companyName: sanitized.companyName,
+        employmentId: sanitized.employmentId,
         corporateEmail: sanitized.corporateEmail,
         policyType: sanitized.policyType,
         adultsCount: sanitized.adultsCount,

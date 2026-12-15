@@ -44,6 +44,8 @@ export interface HealthProposalRecord {
   proposer_email: string;
   proposer_address: string;
   employment_status: string;
+  company_name?: string;
+  employment_id?: string;
   corporate_email?: string;
   policy_type: string;
   adults_count: number;
@@ -837,6 +839,8 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
                 </div>
                 <div><span className="text-gray-500">Employment:</span> {viewingProposal.employment_status}</div>
                 <div><span className="text-gray-500">Corporate Email:</span> {viewingProposal.corporate_email || "None"}</div>
+                <div><span className="text-gray-500">Company Name:</span> {viewingProposal.company_name || "—"}</div>
+                <div><span className="text-gray-500">Employment ID:</span> {viewingProposal.employment_id || "—"}</div>
                 <div className="col-span-2"><span className="text-gray-500">Address:</span> {viewingProposal.proposer_address}</div>
               </div>
             </div>

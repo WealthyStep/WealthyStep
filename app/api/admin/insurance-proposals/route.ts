@@ -61,6 +61,8 @@ export async function GET(request: Request) {
           proposer_email: row.details?.proposerEmail || "",
           proposer_address: row.details?.proposerAddress || "",
           employment_status: row.details?.employmentStatus || "Salaried",
+          company_name: row.details?.companyName || "",
+          employment_id: row.details?.employmentId || "",
           corporate_email: row.details?.corporateEmail || "",
           policy_type: row.details?.policyType || "New Policy",
           adults_count: row.details?.adultsCount || 1,
@@ -141,13 +143,33 @@ export async function GET(request: Request) {
       const { data: auditRows } = await supabaseServer
         .from("audit_logs")
         .select("*")
-        .eq("action", "HEALTH_INSURANCE_PROPOSAL")
+        .in("action", ["HEALTH_INSURANCE_PROPOSAL", "HEALTH_INSURANCE_PROPOSAL_RECEIVED"])
         .order("created_at", { ascending: false });
 
       if (auditRows && auditRows.length > 0) {
+        const companyByTarget = new Map<string, { company_name?: string; employment_id?: string }>();
+        for (const r of auditRows) {
+          if (r.target_id && (r.details?.companyName || r.details?.employmentId)) {
+            companyByTarget.set(r.target_id, {
+              company_name: r.details.companyName || "",
+              employment_id: r.details.employmentId || "",
+            });
+          }
+        }
+        mergedProposals = allProposals.map((p: any) => {
+          const extra = companyByTarget.get(p.id);
+          return extra
+            ? {
+                ...p,
+                company_name: p.company_name || extra.company_name || "",
+                employment_id: p.employment_id || extra.employment_id || "",
+              }
+            : p;
+        });
+
         const primaryIds = new Set(allProposals.map((p: any) => p.id));
         const fallbackRows = auditRows
-          .filter((row: any) => !primaryIds.has(row.target_id || row.id))
+          .filter((row: any) => row.action === "HEALTH_INSURANCE_PROPOSAL" && !primaryIds.has(row.target_id || row.id))
           .map((row: any) => ({
             id: row.target_id || row.id,
             proposer_name: row.details?.proposerName || "Applicant",
@@ -158,6 +180,8 @@ export async function GET(request: Request) {
             proposer_email: row.details?.proposerEmail || "",
             proposer_address: row.details?.proposerAddress || "",
             employment_status: row.details?.employmentStatus || "Salaried",
+            company_name: row.details?.companyName || "",
+            employment_id: row.details?.employmentId || "",
             corporate_email: row.details?.corporateEmail || "",
             policy_type: row.details?.policyType || "New Policy",
             adults_count: row.details?.adultsCount || 1,

@@ -25,6 +25,8 @@ export interface HealthInsuranceProposalInput {
   proposerAddress: string;
   proposerEmail: string;
   employmentStatus: "Salaried Employee (PF credit)" | "Businessman" | "Student" | "Home maker" | "Others" | "";
+  companyName?: string;
+  employmentId?: string;
   corporateEmail?: string;
   policyType: "New Policy" | "Port policy" | "Don't know" | "";
 
@@ -189,6 +191,20 @@ export function validateHealthInsuranceProposal(
       errors.corporateEmail = "Please enter a valid corporate email address.";
     }
     sanitized.corporateEmail = corpEmail;
+
+    // Company Name & Employment ID (Required when Salaried Employee)
+    const compName = (input.companyName || "").trim();
+    const empId = (input.employmentId || "").trim();
+    if (employment === "Salaried Employee (PF credit)") {
+      if (!compName || compName.length < 2) {
+        errors.companyName = "Company Name is required for salaried employees.";
+      }
+      if (!empId) {
+        errors.employmentId = "Employment ID / Employee Code is required for salaried employees.";
+      }
+    }
+    sanitized.companyName = compName;
+    sanitized.employmentId = empId;
 
     // Policy Type
     const policyType = input.policyType || "";

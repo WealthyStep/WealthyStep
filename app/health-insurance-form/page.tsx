@@ -99,6 +99,8 @@ export default function HealthInsuranceFormPage() {
     proposerAddress: "",
     proposerEmail: "",
     employmentStatus: "Salaried Employee (PF credit)",
+    companyName: "",
+    employmentId: "",
     corporateEmail: "",
     policyType: "New Policy",
 
@@ -404,7 +406,10 @@ export default function HealthInsuranceFormPage() {
         validation.errors.proposerPan ||
         validation.errors.proposerDob ||
         validation.errors.proposerMobile ||
-        validation.errors.proposerEmail
+        validation.errors.proposerEmail ||
+        validation.errors.proposerAddress ||
+        validation.errors.companyName ||
+        validation.errors.employmentId
       ) {
         setCurrentStep(1);
       } else if (validation.errors.insuredEmail || validation.errors.insuredMobile) {
@@ -904,6 +909,64 @@ END:VCARD`;
                       />
                       {fieldErrors.corporateEmail && (
                         <p className="text-[11px] text-rose-600 mt-1 font-semibold">{fieldErrors.corporateEmail}</p>
+                      )}
+                    </div>
+
+                    {/* Company Name */}
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="text-xs font-bold text-gray-700">
+                          Company Name{" "}
+                          {formData.employmentStatus === "Salaried Employee (PF credit)" && (
+                            <span className="text-rose-500">*</span>
+                          )}
+                        </label>
+                        {formData.employmentStatus !== "Salaried Employee (PF credit)" && (
+                          <span className="text-[10px] text-gray-400 font-normal">Optional</span>
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="e.g. TCS, Infosys, or Business Name"
+                        value={formData.companyName || ""}
+                        onChange={(e) => handleInputChange("companyName", e.target.value)}
+                        className={`w-full h-11 px-3.5 rounded-xl border text-sm transition-all focus:outline-none ${
+                          fieldErrors.companyName
+                            ? "border-rose-400 bg-rose-50/20 text-rose-950"
+                            : "border-gray-200 focus:border-[#180D45]"
+                        }`}
+                      />
+                      {fieldErrors.companyName && (
+                        <p className="text-[11px] text-rose-600 mt-1 font-semibold">{fieldErrors.companyName}</p>
+                      )}
+                    </div>
+
+                    {/* Employment ID */}
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="text-xs font-bold text-gray-700">
+                          Employment ID / Employee Code{" "}
+                          {formData.employmentStatus === "Salaried Employee (PF credit)" && (
+                            <span className="text-rose-500">*</span>
+                          )}
+                        </label>
+                        {formData.employmentStatus !== "Salaried Employee (PF credit)" && (
+                          <span className="text-[10px] text-gray-400 font-normal">Optional</span>
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="e.g. EMP12345"
+                        value={formData.employmentId || ""}
+                        onChange={(e) => handleInputChange("employmentId", e.target.value)}
+                        className={`w-full h-11 px-3.5 rounded-xl border text-sm transition-all focus:outline-none ${
+                          fieldErrors.employmentId
+                            ? "border-rose-400 bg-rose-50/20 text-rose-950"
+                            : "border-gray-200 focus:border-[#180D45]"
+                        }`}
+                      />
+                      {fieldErrors.employmentId && (
+                        <p className="text-[11px] text-rose-600 mt-1 font-semibold">{fieldErrors.employmentId}</p>
                       )}
                     </div>
 
@@ -1809,6 +1872,11 @@ END:VCARD`;
                       <p className="text-gray-800 font-semibold">{formData.proposerName} (PAN: {formData.proposerPan})</p>
                       <p className="text-gray-600">DOB: {formData.proposerDob} • Mobile: +91 {formData.proposerMobile}</p>
                       <p className="text-gray-600">Email: {formData.proposerEmail} • Status: {formData.employmentStatus}</p>
+                      {(formData.companyName || formData.employmentId) && (
+                        <p className="text-gray-600">
+                          Company: {formData.companyName || "—"} • Emp ID: {formData.employmentId || "—"}
+                        </p>
+                      )}
                     </div>
 
                     {/* Covered Family Summary */}

@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS public.health_insurance_proposals (
     proposer_email TEXT NOT NULL,
     proposer_address TEXT NOT NULL,
     employment_status TEXT NOT NULL DEFAULT 'Salaried Employee (PF credit)',
+    company_name TEXT DEFAULT '',
+    employment_id TEXT DEFAULT '',
     corporate_email TEXT DEFAULT '',
     policy_type TEXT NOT NULL DEFAULT 'New Policy',
 

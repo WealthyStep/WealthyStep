@@ -16,6 +16,8 @@ export interface HealthInsuranceProposalEmailData {
   proposerEmail: string;
   proposerAddress: string;
   employmentStatus: string;
+  companyName?: string;
+  employmentId?: string;
   corporateEmail?: string;
   policyType: string;
   adultsCount: number;
@@ -164,6 +166,11 @@ export async function sendHealthInsuranceProposalEmail(
                   <td style="color: #6B7280; padding: 4px 0;">Employment:</td>
                   <td style="color: #180D45;">${data.employmentStatus} ${data.corporateEmail ? `(${data.corporateEmail})` : ""}</td>
                 </tr>
+                ${(data.companyName || data.employmentId) ? `
+                <tr>
+                  <td style="color: #6B7280; padding: 4px 0;">Company &amp; Emp ID:</td>
+                  <td style="color: #180D45; font-weight: 600;">${data.companyName || "—"} ${data.employmentId ? `| ID: ${data.employmentId}` : ""}</td>
+                </tr>` : ""}
                 <tr>
                   <td style="color: #6B7280; padding: 4px 0; vertical-align: top;">Residential Address:</td>
                   <td style="color: #180D45;">${data.proposerAddress}</td>
