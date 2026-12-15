@@ -137,7 +137,7 @@ export default function PolicyDownloadPage() {
     setIsLoading(true);
 
     try {
-      const res = await fetch("/api/policy/request-otp", {
+      const res = await fetch("/api/policy/request-otp/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, dob }),
@@ -169,7 +169,7 @@ export default function PolicyDownloadPage() {
     setIsLoading(true);
 
     try {
-      const res = await fetch("/api/policy/request-otp", {
+      const res = await fetch("/api/policy/request-otp/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, dob }),
@@ -204,7 +204,7 @@ export default function PolicyDownloadPage() {
     setIsLoading(true);
 
     try {
-      const res = await fetch("/api/policy/verify-otp", {
+      const res = await fetch("/api/policy/verify-otp/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, dob, otp: enteredOtp }),
@@ -231,7 +231,7 @@ export default function PolicyDownloadPage() {
   // Step 3: Fetch Client Documents
   const fetchDocuments = async (token: string) => {
     try {
-      const res = await fetch("/api/policy/documents", {
+      const res = await fetch("/api/policy/documents/", {
         headers: { "x-session-token": token },
       });
 
@@ -253,7 +253,7 @@ export default function PolicyDownloadPage() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch("/api/policy/download", {
+      const res = await fetch("/api/policy/download/", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -289,7 +289,7 @@ export default function PolicyDownloadPage() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch("/api/policy/preview", {
+      const res = await fetch("/api/policy/preview/", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

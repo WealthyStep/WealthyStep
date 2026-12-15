@@ -171,12 +171,29 @@ export async function PATCH(
         updates.status = statusMap[body.status] || body.status.toLowerCase();
       }
 
+      if (body.priority !== undefined) {
+        updates.priority = body.priority;
+      }
+
       if (body.newFollowupNote) {
-        const timestamp = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
-        const noteLine = `[${timestamp} | ${auth.user.email || "Admin"}]: ${String(body.newFollowupNote).trim()}`;
-        updates.notes = dbExisting.notes ? `${noteLine}\n\n${dbExisting.notes}` : noteLine;
-      } else if (body.admin_notes !== undefined || body.notes !== undefined) {
-        updates.notes = body.notes ?? body.admin_notes;
+        const existingFollowups = Array.isArray(dbExisting.followup_notes)
+          ? dbExisting.followup_notes
+          : [];
+        updates.followup_notes = [
+          {
+            id: `fn-${Date.now()}`,
+            text: String(body.newFollowupNote).trim(),
+            createdAt: new Date().toISOString(),
+            author: auth.user.email || "Admin",
+          },
+          ...existingFollowups,
+        ];
+      } else if (body.followup_notes !== undefined) {
+        updates.followup_notes = body.followup_notes;
+      }
+
+      if (body.admin_notes !== undefined || body.notes !== undefined) {
+        updates.admin_notes = body.admin_notes ?? body.notes;
       }
 
       const { data: updated, error: updateErr } = await supabaseServer
