@@ -161,6 +161,14 @@ export default function LifeInsuranceFormPage() {
           if (parsed.data.aadharNumber && parsed.data.aadharNumber.length > 12) {
             parsed.data.aadharNumber = parsed.data.aadharNumber.slice(0, 12);
           }
+          const keepValidFiles = (arr?: any[]) => (arr || []).filter((f: any) => Boolean(f?.base64));
+          parsed.data.aadharFiles = keepValidFiles(parsed.data.aadharFiles);
+          parsed.data.panFiles = keepValidFiles(parsed.data.panFiles);
+          parsed.data.selfieFiles = keepValidFiles(parsed.data.selfieFiles);
+          parsed.data.chequeFiles = keepValidFiles(parsed.data.chequeFiles);
+          parsed.data.companyIdFiles = keepValidFiles(parsed.data.companyIdFiles);
+          parsed.data.payslipFiles = keepValidFiles(parsed.data.payslipFiles);
+          parsed.data.otherFiles = keepValidFiles(parsed.data.otherFiles);
           setFormData((prev) => ({ ...prev, ...parsed.data }));
           if (parsed.step && parsed.step >= 1 && parsed.step <= 6) {
             setCurrentStep(parsed.step);
