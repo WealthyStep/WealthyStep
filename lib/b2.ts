@@ -95,13 +95,14 @@ export async function uploadBase64FileToB2(
   const fileKey = `${folder}/${Date.now()}-${id.replace(/[^a-z0-9]/gi, "")}-${cleanName}`;
 
   if (!fileItem.base64) {
+    console.warn(`[Backblaze B2 Upload Skipped] No binary base64 content for ${cleanName}`);
     return {
       id,
       fileName: fileItem.fileName,
       fileType: mimeType,
       fileSize: fileItem.fileSize || 0,
-      fileKey,
-      fileUrl: `/api/admin/attachments/view?key=${encodeURIComponent(fileKey)}`,
+      fileKey: "",
+      fileUrl: "",
     };
   }
 
@@ -137,7 +138,7 @@ export async function uploadBase64FileToB2(
       fileType: mimeType,
       fileSize: buffer.length,
       fileKey,
-      fileUrl: `/api/admin/attachments/view?key=${encodeURIComponent(fileKey)}`,
+      fileUrl: `/api/admin/attachments/view/?key=${encodeURIComponent(fileKey)}`,
     };
   } catch (err) {
     console.warn(`[Backblaze B2 Upload Failed] Retaining local metadata for ${cleanName}:`, err);

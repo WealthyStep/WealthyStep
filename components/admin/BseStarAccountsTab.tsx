@@ -180,6 +180,68 @@ export function BseStarAccountsTab({
     }
   }, [authToken, searchQuery, statusFilter, kycFilter, handleSessionExpired, showFeedback, onTotalCountChange]);
 
+  const handleDownloadAttachment = async (file: BseStarFileMeta) => {
+    try {
+      if (file.base64) {
+        const a = document.createElement("a");
+        a.href = file.base64;
+        a.download = file.fileName || "document";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        return;
+      }
+
+      const rawUrl =
+        file.fileUrl ||
+        (file.fileKey ? `/api/admin/attachments/view/?key=${encodeURIComponent(file.fileKey)}` : "");
+
+      if (!rawUrl) {
+        showFeedback("error", `"${file.fileName}" has no stored file data (older/incomplete upload).`);
+        return;
+      }
+
+      // Ensure trailing slash before query string to avoid 308 redirects
+      const normalizedUrl = rawUrl.replace("/api/admin/attachments/view?", "/api/admin/attachments/view/?");
+      const downloadUrl = normalizedUrl.includes("download=")
+        ? normalizedUrl
+        : `${normalizedUrl}${normalizedUrl.includes("?") ? "&" : "?"}download=1`;
+
+      const authHeaders: Record<string, string> = {};
+      if (authToken && authToken !== "cookie-authenticated") {
+        authHeaders["Authorization"] = `Bearer ${authToken}`;
+      }
+
+      const res = await fetch(downloadUrl, {
+        headers: authHeaders,
+        credentials: "include",
+      });
+
+      if (res.status === 401) {
+        handleSessionExpired();
+        return;
+      }
+
+      if (!res.ok) {
+        showFeedback("error", `File "${file.fileName}" was not found in storage (HTTP ${res.status}).`);
+        return;
+      }
+
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = file.fileName || "document";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+    } catch (err) {
+      console.error("Attachment download error:", err);
+      showFeedback("error", `Failed to download "${file.fileName}".`);
+    }
+  };
+
   useEffect(() => {
     fetchAccounts();
   }, [fetchAccounts]);
@@ -825,43 +887,37 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
                   <span className="font-bold text-gray-600 block text-[10px] uppercase">Uploaded Files:</span>
                   <div className="flex flex-wrap gap-2">
                     {selectedAccount.pan_files?.map((f, i) => (
-                      <a
+                      <button
                         key={f.id || i}
-                        href={f.fileUrl || (f.fileKey ? `/api/admin/attachments/view?key=${encodeURIComponent(f.fileKey)}` : f.base64 || "#")}
-                        download={f.fileName}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-blue-700 hover:bg-blue-50"
+                        type="button"
+                        onClick={() => handleDownloadAttachment(f)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-blue-700 hover:bg-blue-50 cursor-pointer"
                       >
                         <FileText className="w-3.5 h-3.5" />
                         <span>PAN: {f.fileName}</span>
-                      </a>
+                      </button>
                     ))}
                     {selectedAccount.aadhar_files?.map((f, i) => (
-                      <a
+                      <button
                         key={f.id || i}
-                        href={f.fileUrl || (f.fileKey ? `/api/admin/attachments/view?key=${encodeURIComponent(f.fileKey)}` : f.base64 || "#")}
-                        download={f.fileName}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-emerald-700 hover:bg-emerald-50"
+                        type="button"
+                        onClick={() => handleDownloadAttachment(f)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-emerald-700 hover:bg-emerald-50 cursor-pointer"
                       >
                         <FileImage className="w-3.5 h-3.5" />
                         <span>Aadhaar: {f.fileName}</span>
-                      </a>
+                      </button>
                     ))}
                     {selectedAccount.bank_files?.map((f, i) => (
-                      <a
+                      <button
                         key={f.id || i}
-                        href={f.fileUrl || (f.fileKey ? `/api/admin/attachments/view?key=${encodeURIComponent(f.fileKey)}` : f.base64 || "#")}
-                        download={f.fileName}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-purple-700 hover:bg-purple-50"
+                        type="button"
+                        onClick={() => handleDownloadAttachment(f)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-purple-700 hover:bg-purple-50 cursor-pointer"
                       >
                         <FileText className="w-3.5 h-3.5" />
                         <span>Cheque/Statement: {f.fileName}</span>
-                      </a>
+                      </button>
                     ))}
                     {(!selectedAccount.pan_files?.length && !selectedAccount.aadhar_files?.length && !selectedAccount.bank_files?.length) && (
                       <span className="text-gray-400 italic">No files attached</span>

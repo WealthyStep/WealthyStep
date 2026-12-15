@@ -206,6 +206,67 @@ export function LifeInsuranceProposalsTab({
     }
   }, [authToken, searchQuery, statusFilter, empFilter, handleSessionExpired, showFeedback, onTotalCountChange]);
 
+  const handleDownloadAttachment = async (file: LifeInsuranceFileMeta) => {
+    try {
+      if (file.base64) {
+        const a = document.createElement("a");
+        a.href = file.base64;
+        a.download = file.fileName || "document";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        return;
+      }
+
+      const rawUrl =
+        file.fileUrl ||
+        (file.fileKey ? `/api/admin/attachments/view/?key=${encodeURIComponent(file.fileKey)}` : "");
+
+      if (!rawUrl) {
+        showFeedback("error", `"${file.fileName}" has no stored file data (older/incomplete upload).`);
+        return;
+      }
+
+      const normalizedUrl = rawUrl.replace("/api/admin/attachments/view?", "/api/admin/attachments/view/?");
+      const downloadUrl = normalizedUrl.includes("download=")
+        ? normalizedUrl
+        : `${normalizedUrl}${normalizedUrl.includes("?") ? "&" : "?"}download=1`;
+
+      const authHeaders: Record<string, string> = {};
+      if (authToken && authToken !== "cookie-authenticated") {
+        authHeaders["Authorization"] = `Bearer ${authToken}`;
+      }
+
+      const res = await fetch(downloadUrl, {
+        headers: authHeaders,
+        credentials: "include",
+      });
+
+      if (res.status === 401) {
+        handleSessionExpired();
+        return;
+      }
+
+      if (!res.ok) {
+        showFeedback("error", `File "${file.fileName}" was not found in storage (HTTP ${res.status}).`);
+        return;
+      }
+
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = file.fileName || "document";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+    } catch (err) {
+      console.error("Attachment download error:", err);
+      showFeedback("error", `Failed to download "${file.fileName}".`);
+    }
+  };
+
   useEffect(() => {
     fetchProposals();
   }, [fetchProposals]);
@@ -929,46 +990,46 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
                   <span className="font-bold text-gray-600 block text-[10px] uppercase">Uploaded Files:</span>
                   <div className="flex flex-wrap gap-2">
                     {selectedProposal.aadhar_files?.map((f, i) => (
-                      <a key={f.id || i} href={f.fileUrl || (f.fileKey ? `/api/admin/attachments/view?key=${encodeURIComponent(f.fileKey)}` : f.base64 || "#")} download={f.fileName} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-emerald-700 hover:bg-emerald-50">
+                      <button key={f.id || i} type="button" onClick={() => handleDownloadAttachment(f)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-emerald-700 hover:bg-emerald-50 cursor-pointer">
                         <FileImage className="w-3.5 h-3.5" />
                         <span>Aadhaar: {f.fileName}</span>
-                      </a>
+                      </button>
                     ))}
                     {selectedProposal.pan_files?.map((f, i) => (
-                      <a key={f.id || i} href={f.fileUrl || (f.fileKey ? `/api/admin/attachments/view?key=${encodeURIComponent(f.fileKey)}` : f.base64 || "#")} download={f.fileName} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-blue-700 hover:bg-blue-50">
+                      <button key={f.id || i} type="button" onClick={() => handleDownloadAttachment(f)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-blue-700 hover:bg-blue-50 cursor-pointer">
                         <FileText className="w-3.5 h-3.5" />
                         <span>PAN: {f.fileName}</span>
-                      </a>
+                      </button>
                     ))}
                     {selectedProposal.selfie_files?.map((f, i) => (
-                      <a key={f.id || i} href={f.fileUrl || (f.fileKey ? `/api/admin/attachments/view?key=${encodeURIComponent(f.fileKey)}` : f.base64 || "#")} download={f.fileName} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-purple-700 hover:bg-purple-50">
+                      <button key={f.id || i} type="button" onClick={() => handleDownloadAttachment(f)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-purple-700 hover:bg-purple-50 cursor-pointer">
                         <Camera className="w-3.5 h-3.5" />
                         <span>Selfie: {f.fileName}</span>
-                      </a>
+                      </button>
                     ))}
                     {selectedProposal.cheque_files?.map((f, i) => (
-                      <a key={f.id || i} href={f.fileUrl || (f.fileKey ? `/api/admin/attachments/view?key=${encodeURIComponent(f.fileKey)}` : f.base64 || "#")} download={f.fileName} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-amber-700 hover:bg-amber-50">
+                      <button key={f.id || i} type="button" onClick={() => handleDownloadAttachment(f)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-amber-700 hover:bg-amber-50 cursor-pointer">
                         <Building2 className="w-3.5 h-3.5" />
                         <span>Cheque: {f.fileName}</span>
-                      </a>
+                      </button>
                     ))}
                     {selectedProposal.company_id_files?.map((f, i) => (
-                      <a key={f.id || i} href={f.fileUrl || (f.fileKey ? `/api/admin/attachments/view?key=${encodeURIComponent(f.fileKey)}` : f.base64 || "#")} download={f.fileName} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-teal-700 hover:bg-teal-50">
+                      <button key={f.id || i} type="button" onClick={() => handleDownloadAttachment(f)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-teal-700 hover:bg-teal-50 cursor-pointer">
                         <Briefcase className="w-3.5 h-3.5" />
                         <span>ID Card: {f.fileName}</span>
-                      </a>
+                      </button>
                     ))}
                     {selectedProposal.payslip_files?.map((f, i) => (
-                      <a key={f.id || i} href={f.fileUrl || (f.fileKey ? `/api/admin/attachments/view?key=${encodeURIComponent(f.fileKey)}` : f.base64 || "#")} download={f.fileName} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-indigo-700 hover:bg-indigo-50">
+                      <button key={f.id || i} type="button" onClick={() => handleDownloadAttachment(f)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-indigo-700 hover:bg-indigo-50 cursor-pointer">
                         <FileText className="w-3.5 h-3.5" />
                         <span>Payslip: {f.fileName}</span>
-                      </a>
+                      </button>
                     ))}
                     {selectedProposal.other_files?.map((f, i) => (
-                      <a key={f.id || i} href={f.fileUrl || (f.fileKey ? `/api/admin/attachments/view?key=${encodeURIComponent(f.fileKey)}` : f.base64 || "#")} download={f.fileName} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-100">
+                      <button key={f.id || i} type="button" onClick={() => handleDownloadAttachment(f)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-100 cursor-pointer">
                         <FileText className="w-3.5 h-3.5" />
                         <span>Doc: {f.fileName}</span>
-                      </a>
+                      </button>
                     ))}
                   </div>
                 </div>

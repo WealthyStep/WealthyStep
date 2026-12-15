@@ -154,6 +154,10 @@ export default function BseStarMutualFundFormPage() {
           if (parsed.data.aadharNumber && parsed.data.aadharNumber.length > 12) {
             parsed.data.aadharNumber = parsed.data.aadharNumber.slice(0, 12);
           }
+          // Strip file stubs that lack base64 content so user doesn't submit empty file metadata
+          parsed.data.aadharFiles = (parsed.data.aadharFiles || []).filter((f: any) => Boolean(f?.base64));
+          parsed.data.panFiles = (parsed.data.panFiles || []).filter((f: any) => Boolean(f?.base64));
+          parsed.data.bankFiles = (parsed.data.bankFiles || []).filter((f: any) => Boolean(f?.base64));
           setFormData((prev) => ({ ...prev, ...parsed.data }));
           if (parsed.step && parsed.step >= 1 && parsed.step <= 5) {
             setCurrentStep(parsed.step);
