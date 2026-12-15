@@ -125,6 +125,7 @@ export async function sendBseStarNotificationEmails(
                 3. Bank Details & Mandate
               </h3>
               <table style="width: 100%; border-collapse: collapse; font-size: 12px; line-height: 1.5;">
+                <tr><td style="padding: 6px 0; color: #6B7280; width: 35%;">Account Holder Name:</td><td style="padding: 6px 0; font-weight: 800; color: #180D45;">${data.accountHolderName || data.fullName}</td></tr>
                 <tr><td style="padding: 6px 0; color: #6B7280; width: 35%;">Bank Name:</td><td style="padding: 6px 0; font-weight: 700; color: #180D45;">${data.bankName}</td></tr>
                 <tr><td style="padding: 6px 0; color: #6B7280;">Branch Name:</td><td style="padding: 6px 0; font-weight: 700; color: #180D45;">${data.bankBranch}</td></tr>
                 <tr><td style="padding: 6px 0; color: #6B7280;">Account Number:</td><td style="padding: 6px 0; font-weight: 800; color: #180D45; font-family: monospace;">${data.accountNumber}</td></tr>
@@ -220,6 +221,7 @@ export async function sendBseStarNotificationEmails(
                 <ul style="margin: 0; padding-left: 18px; font-size: 12px; color: #374151; line-height: 1.6;">
                   <li><strong>Full Name:</strong> ${data.fullName}</li>
                   <li><strong>PAN Number:</strong> ${data.panNumber}</li>
+                  <li><strong>Account Holder:</strong> ${data.accountHolderName || data.fullName}</li>
                   <li><strong>Bank &amp; Branch:</strong> ${data.bankName} (${data.bankBranch})</li>
                   <li><strong>Account Number:</strong> XXXX-XXXX-${data.accountNumber.slice(-4)}</li>
                   <li><strong>Nominee Count:</strong> ${data.nomineesCount}</li>

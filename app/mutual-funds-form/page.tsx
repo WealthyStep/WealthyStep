@@ -84,6 +84,7 @@ const INITIAL_FORM_DATA: BseStarAccountOpeningInput = {
   panFiles: [],
 
   bankFiles: [],
+  accountHolderName: "",
   bankName: "",
   bankBranch: "",
   bankAddress: "",
@@ -228,6 +229,9 @@ export default function BseStarMutualFundFormPage() {
       const updated = { ...prev, [field]: processedValue };
       if (field === "presentAddress" && prev.permanentAddressSameAsPresent) {
         updated.permanentAddress = processedValue;
+      }
+      if (field === "fullName" && !prev.accountHolderName) {
+        updated.accountHolderName = processedValue;
       }
       return updated;
     });
@@ -419,7 +423,7 @@ export default function BseStarMutualFundFormPage() {
         setCurrentStep(1);
       } else if (validation.errors.isKycDone || validation.errors.aadharNumber || validation.errors.panNumber) {
         setCurrentStep(2);
-      } else if (validation.errors.bankName || validation.errors.accountNumber || validation.errors.ifscCode || validation.errors.pinCode) {
+      } else if (validation.errors.accountHolderName || validation.errors.bankName || validation.errors.accountNumber || validation.errors.ifscCode || validation.errors.pinCode) {
         setCurrentStep(3);
       } else if (validation.errors.nominees || validation.errors.nominee_percentage_sum || Object.keys(validation.errors).some(k => k.startsWith("nominee_"))) {
         setCurrentStep(4);
@@ -1216,6 +1220,27 @@ export default function BseStarMutualFundFormPage() {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {/* Bank Account Holder Name */}
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-bold text-gray-700 mb-1">
+                        Bank Account Holder Name (As per Bank Passbook) <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Full name of primary bank account holder"
+                        value={formData.accountHolderName || ""}
+                        onChange={(e) => handleInputChange("accountHolderName", e.target.value)}
+                        className={`w-full h-11 px-3.5 rounded-xl border text-sm transition-all focus:outline-none ${
+                          fieldErrors.accountHolderName
+                            ? "border-rose-400 bg-rose-50/20 text-rose-950"
+                            : "border-gray-200 focus:border-[#180D45] focus:ring-2 focus:ring-[#84BD3C]/20"
+                        }`}
+                      />
+                      {fieldErrors.accountHolderName && (
+                        <p className="text-[11px] text-rose-600 mt-1 font-semibold">{fieldErrors.accountHolderName}</p>
+                      )}
+                    </div>
+
                     {/* Bank Name */}
                     <div>
                       <label className="block text-xs font-bold text-gray-700 mb-1">
@@ -1714,6 +1739,7 @@ export default function BseStarMutualFundFormPage() {
                       <div><strong>PAN:</strong> {formData.panNumber || "—"}</div>
                       <div><strong>Mobile:</strong> +91 {formData.mobile || "—"}</div>
                       <div><strong>Email:</strong> {formData.email || "—"}</div>
+                      <div><strong>Account Holder:</strong> {formData.accountHolderName || "—"}</div>
                       <div><strong>Bank:</strong> {formData.bankName} ({formData.bankBranch})</div>
                       <div><strong>Account:</strong> XXXX-{formData.accountNumber ? formData.accountNumber.slice(-4) : "—"}</div>
                       <div><strong>Nominees:</strong> {formData.nomineesCount} registered</div>

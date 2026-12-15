@@ -140,56 +140,77 @@ export async function POST(request: Request) {
     ]);
 
     // 6. Database Insertion with Fail-Safe Fallbacks
+    const baseInsertPayload = {
+      full_name: sanitized.fullName,
+      mobile: sanitized.mobile,
+      email: sanitized.email,
+      dob: sanitized.dob,
+      place_of_birth: sanitized.placeOfBirth,
+      occupation: sanitized.occupation,
+      present_address: sanitized.presentAddress,
+      permanent_address: sanitized.permanentAddress,
+      marital_status: sanitized.maritalStatus,
+      marriage_date: sanitized.marriageDate || "",
+      blood_group: sanitized.bloodGroup || "",
+
+      is_kyc_done: sanitized.isKycDone,
+      aadhar_number: sanitized.aadharNumber,
+      pan_number: sanitized.panNumber,
+      aadhar_files: uploadedAadharFiles,
+      pan_files: uploadedPanFiles,
+
+      bank_files: uploadedBankFiles,
+      bank_name: sanitized.bankName,
+      bank_branch: sanitized.bankBranch,
+      bank_address: sanitized.bankAddress || "",
+      account_number: sanitized.accountNumber,
+      account_type: sanitized.accountType,
+      bank_city: sanitized.bankCity,
+      pin_code: sanitized.pinCode,
+      micr_code: sanitized.micrCode || "",
+      ifsc_code: sanitized.ifscCode,
+
+      nominees_count: sanitized.nomineesCount,
+      nominees: sanitized.nominees || [],
+      client_note: sanitized.clientNote || "",
+
+      declaration_accepted: sanitized.declarationAccepted,
+      status: "New",
+      priority: "Medium",
+      admin_notes: "",
+      followup_notes: [],
+      source: "Mutual Funds Form",
+      ip_address: ipAddress,
+      user_agent: userAgent,
+      created_at: submissionTime,
+      updated_at: submissionTime,
+    };
+
     try {
-      const { data: inserted, error: dbError } = await supabaseServer
+      let { data: inserted, error: dbError } = await supabaseServer
         .from("bse_star_mf_accounts")
         .insert({
-          full_name: sanitized.fullName,
-          mobile: sanitized.mobile,
-          email: sanitized.email,
-          dob: sanitized.dob,
-          place_of_birth: sanitized.placeOfBirth,
-          occupation: sanitized.occupation,
-          present_address: sanitized.presentAddress,
-          permanent_address: sanitized.permanentAddress,
-          marital_status: sanitized.maritalStatus,
-          marriage_date: sanitized.marriageDate || "",
-          blood_group: sanitized.bloodGroup || "",
-
-          is_kyc_done: sanitized.isKycDone,
-          aadhar_number: sanitized.aadharNumber,
-          pan_number: sanitized.panNumber,
-          aadhar_files: uploadedAadharFiles,
-          pan_files: uploadedPanFiles,
-
-          bank_files: uploadedBankFiles,
-          bank_name: sanitized.bankName,
-          bank_branch: sanitized.bankBranch,
-          bank_address: sanitized.bankAddress || "",
-          account_number: sanitized.accountNumber,
-          account_type: sanitized.accountType,
-          bank_city: sanitized.bankCity,
-          pin_code: sanitized.pinCode,
-          micr_code: sanitized.micrCode || "",
-          ifsc_code: sanitized.ifscCode,
-
-          nominees_count: sanitized.nomineesCount,
-          nominees: sanitized.nominees || [],
-          client_note: sanitized.clientNote || "",
-
-          declaration_accepted: sanitized.declarationAccepted,
-          status: "New",
-          priority: "Medium",
-          admin_notes: "",
-          followup_notes: [],
-          source: "Mutual Funds Form",
-          ip_address: ipAddress,
-          user_agent: userAgent,
-          created_at: submissionTime,
-          updated_at: submissionTime,
+          ...baseInsertPayload,
+          account_holder_name: sanitized.accountHolderName || "",
         })
         .select("id")
         .single();
+
+      // Fail-safe if account_holder_name column hasn't been added to live Supabase yet
+      if (
+        dbError &&
+        (dbError.code === "PGRST204" ||
+          dbError.code === "42703" ||
+          dbError.message?.includes("account_holder_name"))
+      ) {
+        const retryRes = await supabaseServer
+          .from("bse_star_mf_accounts")
+          .insert(baseInsertPayload)
+          .select("id")
+          .single();
+        inserted = retryRes.data;
+        dbError = retryRes.error;
+      }
 
       if (dbError) {
         throw dbError;

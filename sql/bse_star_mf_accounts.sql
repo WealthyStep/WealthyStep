@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS public.bse_star_mf_accounts (
     
     -- Step 3: Bank Details & Documents
     bank_files JSONB NOT NULL DEFAULT '[]'::jsonb,
+    account_holder_name TEXT DEFAULT '',
     bank_name TEXT NOT NULL,
     bank_branch TEXT NOT NULL,
     bank_address TEXT DEFAULT '',

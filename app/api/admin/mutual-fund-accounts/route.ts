@@ -69,6 +69,7 @@ export async function GET(request: Request) {
           aadhar_files: row.details?.aadharFiles || row.details?.aadhar_files || [],
           pan_files: row.details?.panFiles || row.details?.pan_files || [],
           bank_files: row.details?.bankFiles || row.details?.bank_files || [],
+          account_holder_name: row.details?.accountHolderName || row.details?.account_holder_name || "",
           bank_name: row.details?.bankName || row.details?.bank_name || "",
           bank_branch: row.details?.bankBranch || row.details?.bank_branch || "",
           bank_address: row.details?.bankAddress || row.details?.bank_address || "",
@@ -134,6 +135,16 @@ export async function GET(request: Request) {
         .order("created_at", { ascending: false });
 
       if (auditRows && auditRows.length > 0) {
+        const auditHolderByTarget = new Map<string, string>();
+        for (const r of auditRows) {
+          const holder = r.details?.accountHolderName || r.details?.account_holder_name;
+          if (r.target_id && holder) auditHolderByTarget.set(r.target_id, holder);
+        }
+        mergedAccounts = primaryAccounts.map((a: any) => ({
+          ...a,
+          account_holder_name: a.account_holder_name || auditHolderByTarget.get(a.id) || "",
+        }));
+
         const primaryIds = new Set(primaryAccounts.map((a: any) => a.id));
         const fallbackRows = auditRows
           .filter((row: any) => row.details?.persistedVia === "audit_log_fallback" && !primaryIds.has(row.target_id || row.id))
@@ -156,6 +167,7 @@ export async function GET(request: Request) {
             aadhar_files: row.details?.aadharFiles || row.details?.aadhar_files || [],
             pan_files: row.details?.panFiles || row.details?.pan_files || [],
             bank_files: row.details?.bankFiles || row.details?.bank_files || [],
+            account_holder_name: row.details?.accountHolderName || row.details?.account_holder_name || "",
             bank_name: row.details?.bankName || row.details?.bank_name || "",
             bank_branch: row.details?.bankBranch || row.details?.bank_branch || "",
             bank_address: row.details?.bankAddress || row.details?.bank_address || "",

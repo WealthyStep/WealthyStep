@@ -23,6 +23,7 @@ describe("BSE Star Mutual Fund Account Creation Validation Suite", () => {
     aadharNumber: "123456789012",
     panNumber: "DSOPG9342A",
 
+    accountHolderName: "Siva Prasad Goram",
     bankName: "HDFC Bank",
     bankBranch: "Madhapur",
     accountNumber: "50100234567890",

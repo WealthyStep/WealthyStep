@@ -57,6 +57,7 @@ export interface BseStarAccountRecord {
   pan_files: BseStarFileMeta[];
 
   bank_files: BseStarFileMeta[];
+  account_holder_name?: string;
   bank_name: string;
   bank_branch: string;
   bank_address?: string;
@@ -875,6 +876,7 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
                   3. Bank Details &amp; Mandate
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-gray-700">
+                  <div><strong>Account Holder:</strong> {selectedAccount.account_holder_name || selectedAccount.full_name}</div>
                   <div><strong>Bank Name:</strong> {selectedAccount.bank_name}</div>
                   <div><strong>Branch:</strong> {selectedAccount.bank_branch}</div>
                   <div><strong>Account Number:</strong> <span className="font-mono font-bold">{selectedAccount.account_number}</span></div>

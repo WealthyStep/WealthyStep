@@ -50,6 +50,7 @@ export interface BseStarAccountOpeningInput {
 
   // Step 3: Bank Details & Documents
   bankFiles?: BseStarFileMeta[];
+  accountHolderName?: string;
   bankName: string;
   bankBranch: string;
   bankAddress?: string;
@@ -151,6 +152,7 @@ export function validateBseStarAccountOpening(
     panFiles: Array.isArray(input.panFiles) ? input.panFiles : [],
 
     bankFiles: Array.isArray(input.bankFiles) ? input.bankFiles : [],
+    accountHolderName: sanitizeText(input.accountHolderName),
     bankName: sanitizeText(input.bankName),
     bankBranch: sanitizeText(input.bankBranch),
     bankAddress: sanitizeText(input.bankAddress),
@@ -242,6 +244,10 @@ export function validateBseStarAccountOpening(
   // STEP 3 VALIDATION: Bank Details
   // -------------------------------------------------------------
   if (!step || step === 3) {
+    if (!sanitized.accountHolderName || sanitized.accountHolderName.length < 2) {
+      errors.accountHolderName = "Bank account holder name is required.";
+    }
+
     if (!sanitized.bankName || sanitized.bankName.length < 2) {
       errors.bankName = "Bank name is required.";
     }
