@@ -173,7 +173,7 @@ export function validateParticipantInput(input: ParticipantInput): {
     };
   }
 
-  // 6. Interests sanitization (Optional)
+  // 6. Mandatory Interests validation
   const allowedInterests = new Set<string>(INTEREST_OPTIONS);
   const sanitizedInterests = rawInterests
     .map((item) => String(item).trim())
@@ -183,6 +183,14 @@ export function validateParticipantInput(input: ParticipantInput): {
   const finalInterests = sanitizedInterests.includes("Not Interested")
     ? ["Not Interested"]
     : sanitizedInterests;
+
+  if (finalInterests.length === 0) {
+    return {
+      valid: false,
+      field: "interested_in",
+      error: "Please select at least one option under 'Interested in?'.",
+    };
+  }
 
   // 7. Mandatory consent check
   if (!consent_given) {

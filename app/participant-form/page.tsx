@@ -170,6 +170,13 @@ export default function ParticipantFormPage() {
 
   // Toggle Interest Chip
   const toggleInterest = (interest: InterestOption) => {
+    if (fieldErrors.interested_in) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next.interested_in;
+        return next;
+      });
+    }
     if (interest === "Not Interested") {
       if (selectedInterests.includes("Not Interested")) {
         setSelectedInterests([]);
@@ -218,6 +225,10 @@ export default function ParticipantFormPage() {
 
     if (!occupation) {
       errors.occupation = "Please select your occupation.";
+    }
+
+    if (selectedInterests.length === 0) {
+      errors.interested_in = "Please select at least one option under 'Interested in?'.";
     }
 
     if (!consentAgreed) {
@@ -699,10 +710,10 @@ END:VCARD`;
               <div className="flex items-center justify-between">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
-                    Interested in? <span className="text-gray-400 font-normal normal-case">(Optional)</span>
+                    Interested in? <span className="text-rose-500">*</span>
                   </label>
                   <p className="text-[11px] text-gray-500">
-                    Select the financial areas you would like insights on:
+                    Select at least one financial area you would like insights on:
                   </p>
                 </div>
                 {selectedInterests.length > 0 && (
@@ -778,6 +789,9 @@ END:VCARD`;
                   );
                 })}
               </div>
+              {fieldErrors.interested_in && (
+                <p className="text-xs text-rose-600 font-semibold mt-1">{fieldErrors.interested_in}</p>
+              )}
             </div>
 
             {/* ── 8. MANDATORY LEGAL CONSENT CHECKBOX ── */}
