@@ -4,22 +4,57 @@ import { validateParticipantInput } from "@/lib/program-validation";
 import { recordAuditLog } from "@/lib/audit";
 import { sendParticipantNotificationEmail } from "@/lib/participant-email";
 
-// Simple in-memory IP rate limiter to protect against spam flooding
-const rateLimitMap = new Map<string, { count: number; expiresAt: number }>();
+// Simple in-memory rate limiters to protect against spam flooding while allowing live event bursts on shared Wi-Fi
+const ipRateLimitMap = new Map<string, { count: number; expiresAt: number }>();
+const mobileRateLimitMap = new Map<string, { count: number; expiresAt: number }>();
 const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 minute
-const MAX_SUBMISSIONS_PER_IP = 15;
+const MAX_SUBMISSIONS_PER_IP = 150;
+const MAX_SUBMISSIONS_PER_MOBILE = 3;
+const POST_SAVE_DISPATCH_TIMEOUT_MS = 3000;
 
-function isRateLimited(ip: string): boolean {
+function isKeyRateLimited(
+  map: Map<string, { count: number; expiresAt: number }>,
+  key: string,
+  maxRequests: number
+): boolean {
   const now = Date.now();
-  const record = rateLimitMap.get(ip);
+  if (map.size > 5000) {
+    for (const [entryKey, entry] of map.entries()) {
+      if (now > entry.expiresAt) map.delete(entryKey);
+    }
+  }
 
+  const record = map.get(key);
   if (!record || now > record.expiresAt) {
-    rateLimitMap.set(ip, { count: 1, expiresAt: now + RATE_LIMIT_WINDOW_MS });
+    map.set(key, { count: 1, expiresAt: now + RATE_LIMIT_WINDOW_MS });
     return false;
   }
 
   record.count += 1;
-  return record.count > MAX_SUBMISSIONS_PER_IP;
+  return record.count > maxRequests;
+}
+
+/**
+ * Awaits post-save side effects (email / audit) up to a short budget so a slow
+ * SMTP handshake never pushes a live event burst past Vercel's serverless timeout.
+ */
+async function runBounded(promise: Promise<unknown>, label: string): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      promise,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(() => {
+          console.warn(`${label} exceeded ${POST_SAVE_DISPATCH_TIMEOUT_MS}ms; returning response without blocking.`);
+          resolve();
+        }, POST_SAVE_DISPATCH_TIMEOUT_MS);
+      }),
+    ]);
+  } catch (err) {
+    console.error(`${label} error:`, err);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 export async function POST(request: Request) {
@@ -29,10 +64,10 @@ export async function POST(request: Request) {
     "unknown";
   const userAgent = request.headers.get("user-agent") || "unknown";
 
-  // 1. IP Rate Limiting Check
-  if (isRateLimited(ipAddress)) {
+  // 1. IP Rate Limiting Check (allows live event bursts on shared venue Wi-Fi)
+  if (isKeyRateLimited(ipRateLimitMap, ipAddress, MAX_SUBMISSIONS_PER_IP)) {
     return NextResponse.json(
-      { error: "Too many submissions from this device. Please wait a minute and try again." },
+      { error: "Too many submissions from this network. Please wait a minute and try again." },
       { status: 429 }
     );
   }
@@ -140,6 +175,14 @@ export async function POST(request: Request) {
       session_date,
     } = validation.sanitized;
 
+    // 4b. Per-Mobile Rate Limit Check (prevents repeat spam without blocking shared event Wi-Fi)
+    if (isKeyRateLimited(mobileRateLimitMap, mobile, MAX_SUBMISSIONS_PER_MOBILE)) {
+      return NextResponse.json(
+        { error: "Too many submissions for this mobile number. Please wait a minute and try again." },
+        { status: 429 }
+      );
+    }
+
     // 5. Store Participant in Supabase PostgreSQL
     let insertedRecord: { id: string; name: string; created_at: string } | null = null;
 
@@ -241,10 +284,10 @@ export async function POST(request: Request) {
       }
 
       // Emergency Lead Preservation (Email):
-      // Even if database table is pending initialization, ALWAYS send the email alert
-      // so zero participant leads are ever lost!
-      try {
-        await sendParticipantNotificationEmail({
+      // Even if database table is pending initialization, send the email alert (time-bounded)
+      // so zero participant leads are ever lost and attendees are not stalled.
+      await runBounded(
+        sendParticipantNotificationEmail({
           id: fallbackRecordId,
           name,
           email,
@@ -259,10 +302,9 @@ export async function POST(request: Request) {
             minute: "2-digit",
           }),
           source: (body.source || "Financial Freedom Awareness Program") + " [Email Backup]",
-        });
-      } catch (eErr) {
-        console.error("Email backup dispatch error:", eErr);
-      }
+        }),
+        "Participant email backup dispatch"
+      );
 
       // Return a graceful success to the mobile attendee so they are never blocked
       return NextResponse.json(
@@ -282,49 +324,48 @@ export async function POST(request: Request) {
 
     const data = insertedRecord!;
 
-    // 6. Fast Guaranteed Email Notification
-    // Dispatches the notification email to the desk/client
-    try {
-      await sendParticipantNotificationEmail({
-        id: data.id,
-        name,
-        email,
-        mobile,
-        age,
-        occupation,
-        interested_in,
-        sessionDate: session_date,
-        submittedAt: new Date().toLocaleTimeString("en-IN", {
-          timeZone: "Asia/Kolkata",
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-        source: body.source || "Financial Freedom Awareness Program",
-      });
-    } catch (emailErr) {
-      console.error("Participant notification email error:", emailErr);
-    }
-
-    // 7. Audit Logging (Background, non-blocking)
-    try {
-      await recordAuditLog({
-        actor: `participant:${data.id}`,
-        action: "PROGRAM_PARTICIPANT_REGISTERED",
-        targetType: "program_participants",
-        targetId: data.id,
-        details: {
+    // 6 & 7. Parallel Time-Bounded Email Notification & Audit Logging
+    // Runs concurrently with a 3s cap so slow SMTP never blocks the attendee's success response.
+    await runBounded(
+      Promise.allSettled([
+        sendParticipantNotificationEmail({
+          id: data.id,
           name,
           email,
-          mobile: `***${mobile.slice(-4)}`,
+          mobile,
+          age,
           occupation,
-          interestsCount: interested_in.length,
+          interested_in,
           sessionDate: session_date,
-        },
-        ipAddress,
-      });
-    } catch (auditErr) {
-      console.warn("Failed to write audit log for participant submission:", auditErr);
-    }
+          submittedAt: new Date().toLocaleTimeString("en-IN", {
+            timeZone: "Asia/Kolkata",
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+          source: body.source || "Financial Freedom Awareness Program",
+        }).catch((emailErr) => {
+          console.error("Participant notification email error:", emailErr);
+        }),
+        recordAuditLog({
+          actor: `participant:${data.id}`,
+          action: "PROGRAM_PARTICIPANT_REGISTERED",
+          targetType: "program_participants",
+          targetId: data.id,
+          details: {
+            name,
+            email,
+            mobile: `***${mobile.slice(-4)}`,
+            occupation,
+            interestsCount: interested_in.length,
+            sessionDate: session_date,
+          },
+          ipAddress,
+        }).catch((auditErr) => {
+          console.warn("Failed to write audit log for participant submission:", auditErr);
+        }),
+      ]),
+      "Participant post-save dispatch"
+    );
 
     // 8. Millisecond Response Transition
     return NextResponse.json(
