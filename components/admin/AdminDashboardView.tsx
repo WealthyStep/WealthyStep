@@ -312,6 +312,7 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
       if (!res.ok) return;
       const data = await res.json();
       if (data?.forms) {
+        setRealtimeStatus((prev) => (prev === "error" ? prev : "live"));
         setFormsSummary(data.forms);
         if (typeof data.forms.health?.count === "number") {
           setProposalsCount(data.forms.health.count);
@@ -347,7 +348,10 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
   useEffect(() => {
     if (!authToken) return;
 
-    setRealtimeStatus("connecting");
+    if (authToken !== "cookie-authenticated") {
+      supabaseBrowser.realtime.setAuth(authToken);
+    }
+
     const refreshFormsAndMetrics = () => {
       fetchBadgeCounts();
       fetchStorageMetrics(true);
@@ -371,12 +375,20 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
           setRealtimeStatus("live");
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          setRealtimeStatus("error");
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          setRealtimeStatus(typeof navigator !== "undefined" && !navigator.onLine ? "error" : "live");
         }
       });
 
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        fetchBadgeCounts();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
     return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       supabaseBrowser.removeChannel(channel);
     };
   }, [authToken, fetchBadgeCounts, fetchStorageMetrics]);
