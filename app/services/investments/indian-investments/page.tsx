@@ -45,26 +45,8 @@ const faqs = [
 export default function IndianInvestmentsPage() {
   return (
     <>
-      <ServiceHero
-        badge="Indian Investments"
-        badgeIcon={TrendingUp}
-        visualBadge="Domestic Capital Markets"
-        visualSecondaryBadge="AMFI / SEBI Aligned"
-        title="Explore India's"
-        highlightedTitle="Investment Landscape"
-        description="Discover investment products and opportunities available across India's growing financial markets through regulated distribution channels."
-        themeColor="emerald"
-        breadcrumbs={[
-          { label: "Investments", href: "/services/investments/indian-investments/" },
-          { label: "Indian Investments", href: "/services/investments/indian-investments/" },
-        ]}
-        primaryCtaText="Explore Products"
-        heroImage="/images/services/indian-investments-map.jpg"
-        heroImageAlt="Indian Investment Growth, Mutual Funds and Rupee Capital Markets"
-      />
-
-      {/* ── Core Pathways (Mutual Funds & SIF) ── */}
-      <section className="py-12 md:py-16 bg-white">
+      {/* ── Core Pathways (Mutual Funds & SIF) on Top ── */}
+      <section className="pt-8 pb-12 md:pt-10 md:pb-16 bg-white">
         <div className="container mx-auto max-w-[1240px] px-4 sm:px-6">
           
           <div className="text-center max-w-2xl mx-auto mb-6 sm:mb-8">
@@ -167,6 +149,24 @@ export default function IndianInvestmentsPage() {
 
         </div>
       </section>
+
+      <ServiceHero
+        badge="Indian Investments"
+        badgeIcon={TrendingUp}
+        visualBadge="Domestic Capital Markets"
+        visualSecondaryBadge="AMFI / SEBI Aligned"
+        title="Explore India's"
+        highlightedTitle="Investment Landscape"
+        description="Discover investment products and opportunities available across India's growing financial markets through regulated distribution channels."
+        themeColor="emerald"
+        breadcrumbs={[
+          { label: "Investments", href: "/services/investments/indian-investments/" },
+          { label: "Indian Investments", href: "/services/investments/indian-investments/" },
+        ]}
+        primaryCtaText="Explore Products"
+        heroImage="/images/services/indian-investments-map.jpg"
+        heroImageAlt="Indian Investment Growth, Mutual Funds and Rupee Capital Markets"
+      />
 
       {/* Statutory Disclaimer */}
       <section className="py-4 sm:py-5 bg-white border-b border-gray-100 text-center">
