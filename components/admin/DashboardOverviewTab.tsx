@@ -28,6 +28,7 @@ import type { AdminTab, StorageMetrics, FormsSummaryMap } from "./AdminDashboard
 
 interface DashboardOverviewTabProps {
   isActive?: boolean;
+  isLoadingCounts?: boolean;
   clientsCount: number;
   totalDocumentsCount: number;
   storageMetrics: StorageMetrics | null;
@@ -43,6 +44,7 @@ interface DashboardOverviewTabProps {
 
 export function DashboardOverviewTab({
   isActive = true,
+  isLoadingCounts = false,
   clientsCount,
   totalDocumentsCount,
   storageMetrics,
@@ -117,7 +119,7 @@ export function DashboardOverviewTab({
                 Registered Clients
               </p>
               <h3 className="text-3xl font-black text-[#180D45] mt-1 tracking-tight">
-                {clientsCount}
+                {isLoadingCounts && clientsCount === 0 ? "—" : clientsCount}
               </h3>
             </div>
             <div className="w-12 h-12 rounded-2xl bg-[#180D45]/5 text-[#180D45] flex items-center justify-center shrink-0 group-hover:bg-[#180D45] group-hover:text-white transition-all">
@@ -144,7 +146,7 @@ export function DashboardOverviewTab({
                 Policy Documents
               </p>
               <h3 className="text-3xl font-black text-[#180D45] mt-1 tracking-tight">
-                {totalDocumentsCount}
+                {isLoadingCounts && totalDocumentsCount === 0 ? "—" : totalDocumentsCount}
               </h3>
             </div>
             <div className="w-12 h-12 rounded-2xl bg-[#84BD3C]/15 text-[#446A1B] flex items-center justify-center shrink-0 group-hover:bg-[#84BD3C] group-hover:text-[#180D45] transition-all">
@@ -263,7 +265,9 @@ export function DashboardOverviewTab({
               </h3>
               <p className="text-[11px] text-gray-500 mt-0.5">
                 Total active form submissions across all modules:{" "}
-                <strong className="text-[#180D45]">{totalLeads}</strong>
+                <strong className="text-[#180D45]">
+                  {isLoadingCounts && totalLeads === 0 ? "—" : totalLeads}
+                </strong>
               </p>
             </div>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -370,7 +374,9 @@ export function DashboardOverviewTab({
                 <div className={`p-2.5 rounded-xl border ${mod.badgeClass}`}>
                   <Icon className="w-5 h-5" />
                 </div>
-                <span className="text-2xl font-black text-[#180D45]">{mod.count}</span>
+                <span className="text-2xl font-black text-[#180D45]">
+                  {isLoadingCounts && mod.count === 0 ? "—" : mod.count}
+                </span>
               </div>
 
               <div>

@@ -122,6 +122,7 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
   const [bseStarCount, setBseStarCount] = useState(0);
   const [lifeInsuranceCount, setLifeInsuranceCount] = useState(0);
   const [formsSummary, setFormsSummary] = useState<FormsSummaryMap | null>(null);
+  const [isLoadingCounts, setIsLoadingCounts] = useState(true);
   const [clientRefreshSignal, setClientRefreshSignal] = useState(0);
 
   // Storage Metrics State
@@ -183,6 +184,55 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
       window.location.href = "/admin/login/";
     }
   }, []);
+
+  // Hydrate cached dashboard counts immediately on refresh to prevent 0-flash
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const cachedRaw = sessionStorage.getItem("ws_admin_dashboard_cache");
+      if (!cachedRaw) return;
+      const cached = JSON.parse(cachedRaw);
+      if (typeof cached.clientsCount === "number") setClientsCount(cached.clientsCount);
+      if (typeof cached.totalDocumentsCount === "number") setTotalDocumentsCount(cached.totalDocumentsCount);
+      if (typeof cached.proposalsCount === "number") setProposalsCount(cached.proposalsCount);
+      if (typeof cached.lifeInsuranceCount === "number") setLifeInsuranceCount(cached.lifeInsuranceCount);
+      if (typeof cached.bseStarCount === "number") setBseStarCount(cached.bseStarCount);
+      if (typeof cached.feedbackCount === "number") setFeedbackCount(cached.feedbackCount);
+      if (cached.formsSummary) setFormsSummary(cached.formsSummary);
+      if (cached.storageMetrics) setStorageMetrics(cached.storageMetrics);
+      setIsLoadingCounts(false);
+    } catch {}
+  }, []);
+
+  // Persist latest dashboard snapshot to sessionStorage
+  useEffect(() => {
+    if (typeof window === "undefined" || isLoadingCounts) return;
+    try {
+      sessionStorage.setItem(
+        "ws_admin_dashboard_cache",
+        JSON.stringify({
+          clientsCount,
+          totalDocumentsCount,
+          proposalsCount,
+          lifeInsuranceCount,
+          bseStarCount,
+          feedbackCount,
+          formsSummary,
+          storageMetrics,
+        })
+      );
+    } catch {}
+  }, [
+    isLoadingCounts,
+    clientsCount,
+    totalDocumentsCount,
+    proposalsCount,
+    lifeInsuranceCount,
+    bseStarCount,
+    feedbackCount,
+    formsSummary,
+    storageMetrics,
+  ]);
 
   // 1. Check Authentication Session
   useEffect(() => {
@@ -295,42 +345,55 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
   );
 
   // 3. Fetch Navigation Badge Counts & Summary via /api/admin/forms
-  const fetchBadgeCounts = useCallback(async () => {
-    if (!authToken) return;
-    try {
-      const res = await fetch("/api/admin/forms/", {
-        headers: getAuthHeaders(),
-        credentials: "include",
-        cache: "no-store",
-      });
+  const fetchBadgeCounts = useCallback(
+    async (retryOnFail: boolean = true) => {
+      if (!authToken) return;
+      try {
+        const res = await fetch("/api/admin/forms/", {
+          headers: getAuthHeaders(),
+          credentials: "include",
+          cache: "no-store",
+        });
 
-      if (res.status === 401) {
-        handleSessionExpired();
-        return;
-      }
+        if (res.status === 401) {
+          handleSessionExpired();
+          return;
+        }
 
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data?.forms) {
-        setRealtimeStatus((prev) => (prev === "error" ? prev : "live"));
-        setFormsSummary(data.forms);
-        if (typeof data.forms.health?.count === "number") {
-          setProposalsCount(data.forms.health.count);
+        if (!res.ok) {
+          if (retryOnFail) {
+            setTimeout(() => fetchBadgeCounts(false), 600);
+          }
+          return;
         }
-        if (typeof data.forms.term?.count === "number") {
-          setLifeInsuranceCount(data.forms.term.count);
+        const data = await res.json();
+        if (data?.forms) {
+          setRealtimeStatus((prev) => (prev === "error" ? prev : "live"));
+          setFormsSummary(data.forms);
+          if (typeof data.forms.health?.count === "number") {
+            setProposalsCount(data.forms.health.count);
+          }
+          if (typeof data.forms.term?.count === "number") {
+            setLifeInsuranceCount(data.forms.term.count);
+          }
+          if (typeof data.forms.mutual_funds?.count === "number") {
+            setBseStarCount(data.forms.mutual_funds.count);
+          }
+          if (typeof data.forms.program_participants?.count === "number") {
+            setFeedbackCount(data.forms.program_participants.count);
+          }
+          setIsLoadingCounts(false);
         }
-        if (typeof data.forms.mutual_funds?.count === "number") {
-          setBseStarCount(data.forms.mutual_funds.count);
-        }
-        if (typeof data.forms.program_participants?.count === "number") {
-          setFeedbackCount(data.forms.program_participants.count);
+      } catch {
+        if (retryOnFail) {
+          setTimeout(() => fetchBadgeCounts(false), 600);
+        } else {
+          setIsLoadingCounts(false);
         }
       }
-    } catch {
-      // silent
-    }
-  }, [authToken, getAuthHeaders, handleSessionExpired]);
+    },
+    [authToken, getAuthHeaders, handleSessionExpired]
+  );
 
   useEffect(() => {
     if (authToken) {
@@ -487,6 +550,7 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
             <div className={activeTab === "overview" ? "block" : "hidden"}>
               <DashboardOverviewTab
                 isActive={activeTab === "overview"}
+                isLoadingCounts={isLoadingCounts}
                 clientsCount={clientsCount}
                 totalDocumentsCount={totalDocumentsCount}
                 storageMetrics={storageMetrics}
