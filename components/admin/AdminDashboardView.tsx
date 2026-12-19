@@ -457,6 +457,7 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
           {visitedTabs.has("overview") && (
             <div className={activeTab === "overview" ? "block" : "hidden"}>
               <DashboardOverviewTab
+                isActive={activeTab === "overview"}
                 clientsCount={clientsCount}
                 totalDocumentsCount={totalDocumentsCount}
                 storageMetrics={storageMetrics}

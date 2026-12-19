@@ -123,6 +123,19 @@ export function getTrustedOrigins(): Set<string> {
   return origins;
 }
 
+function isOriginTrusted(originUrl: URL, trustedOrigins: Set<string>): boolean {
+  if (trustedOrigins.has(originUrl.origin)) return true;
+  // Allow any localhost / 127.0.0.1 port in local development (e.g. 3001 when 3000 is busy)
+  if (
+    process.env.NODE_ENV !== "production" &&
+    originUrl.protocol === "http:" &&
+    (originUrl.hostname === "localhost" || originUrl.hostname === "127.0.0.1")
+  ) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * Validates whether an incoming request Origin is trusted and safe against CSRF attacks.
  * Enforces strict origin whitelist, rejecting missing, null, malformed, or untrusted origins.
@@ -149,10 +162,10 @@ export function validateCsrfOrigin(request: Request): { valid: boolean; reason?:
     }
 
     try {
-      const refererOrigin = new URL(refererHeader).origin;
+      const refererUrl = new URL(refererHeader);
       const trusted = getTrustedOrigins();
-      if (!trusted.has(refererOrigin)) {
-        return { valid: false, reason: `Untrusted Referer origin: ${refererOrigin}` };
+      if (!isOriginTrusted(refererUrl, trusted)) {
+        return { valid: false, reason: `Untrusted Referer origin: ${refererUrl.origin}` };
       }
       return { valid: true };
     } catch {
@@ -163,11 +176,10 @@ export function validateCsrfOrigin(request: Request): { valid: boolean; reason?:
   // Parse and validate Origin header
   try {
     const originUrl = new URL(originHeader);
-    const normalizedOrigin = originUrl.origin;
     const trustedOrigins = getTrustedOrigins();
 
-    if (!trustedOrigins.has(normalizedOrigin)) {
-      return { valid: false, reason: `Untrusted Origin: ${normalizedOrigin}` };
+    if (!isOriginTrusted(originUrl, trustedOrigins)) {
+      return { valid: false, reason: `Untrusted Origin: ${originUrl.origin}` };
     }
 
     // Protocol check: in production, HTTP origins are rejected

@@ -27,6 +27,7 @@ import {
 import type { AdminTab, StorageMetrics, FormsSummaryMap } from "./AdminDashboardView";
 
 interface DashboardOverviewTabProps {
+  isActive?: boolean;
   clientsCount: number;
   totalDocumentsCount: number;
   storageMetrics: StorageMetrics | null;
@@ -41,6 +42,7 @@ interface DashboardOverviewTabProps {
 }
 
 export function DashboardOverviewTab({
+  isActive = true,
   clientsCount,
   totalDocumentsCount,
   storageMetrics,
@@ -262,38 +264,40 @@ export function DashboardOverviewTab({
             </span>
           </div>
 
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 10, right: 16, left: -12, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" vertical={false} />
-                <XAxis
-                  dataKey="name"
-                  tick={{ fontSize: 11, fontWeight: 700, fill: "#374151" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  allowDecimals={false}
-                  tick={{ fontSize: 11, fill: "#6B7280" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  cursor={{ fill: "#FAFBF7" }}
-                  contentStyle={{
-                    borderRadius: "12px",
-                    border: "1px solid #E5E7EB",
-                    fontSize: "12px",
-                    fontWeight: 700,
-                  }}
-                />
-                <Bar dataKey="count" radius={[10, 10, 0, 0]} maxBarSize={56}>
-                  {chartData.map((entry) => (
-                    <Cell key={entry.name} fill={entry.color} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="h-64 w-full min-w-[200px]">
+            {isActive && (
+              <ResponsiveContainer width="100%" height="100%" minWidth={200} minHeight={240}>
+                <BarChart data={chartData} margin={{ top: 10, right: 16, left: -12, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" vertical={false} />
+                  <XAxis
+                    dataKey="name"
+                    tick={{ fontSize: 11, fontWeight: 700, fill: "#374151" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    tick={{ fontSize: 11, fill: "#6B7280" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip
+                    cursor={{ fill: "#FAFBF7" }}
+                    contentStyle={{
+                      borderRadius: "12px",
+                      border: "1px solid #E5E7EB",
+                      fontSize: "12px",
+                      fontWeight: 700,
+                    }}
+                  />
+                  <Bar dataKey="count" radius={[10, 10, 0, 0]} maxBarSize={56}>
+                    {chartData.map((entry) => (
+                      <Cell key={entry.name} fill={entry.color} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
 
