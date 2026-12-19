@@ -814,16 +814,16 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
       <div className="bg-white rounded-2xl border border-gray-200 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#FAFBF7] border-b border-gray-200 text-[11px] font-bold text-gray-600 uppercase tracking-wider">
+            <thead className="bg-[#FAFBF7] border-b border-gray-200 text-[10px] font-extrabold text-gray-600 uppercase tracking-wider whitespace-nowrap">
               <tr>
-                <th className="py-3 px-4">Proposer & KYC</th>
-                <th className="py-3 px-4">Contact</th>
-                <th className="py-3 px-4">Policy & Family</th>
-                <th className="py-3 px-4">Medical Alert</th>
-                <th className="py-3 px-4">Nominee</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4">Notes</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-3">Proposer &amp; KYC</th>
+                <th className="py-3 px-3">Contact</th>
+                <th className="py-3 px-3">Policy &amp; Family</th>
+                <th className="py-3 px-3">Medical Alert</th>
+                <th className="py-3 px-3">Nominee</th>
+                <th className="py-3 px-3">Status</th>
+                <th className="py-3 px-3">Notes</th>
+                <th className="py-3 px-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -844,48 +844,48 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
                 filteredProposals.map((item) => {
                   const statusStyle = STATUS_COLOR_MAP[item.status] || STATUS_COLOR_MAP.New;
                   return (
-                    <tr key={item.id} className="hover:bg-gray-50/80 transition-colors">
+                    <tr key={item.id} className="hover:bg-gray-50/80 transition-colors align-middle">
                       {/* Proposer & KYC */}
-                      <td className="py-3.5 px-4">
-                        <div className="font-bold text-[#180D45] text-sm">{item.proposer_name}</div>
-                        <div className="font-mono text-[11px] text-gray-500 font-semibold mt-0.5">
-                          PAN: {item.proposer_pan}
+                      <td className="py-3 px-3">
+                        <div className="font-bold text-[#180D45] text-[13px]">{item.proposer_name}</div>
+                        <div className="font-mono text-[10px] text-gray-500 font-semibold mt-0.5 flex flex-wrap items-center gap-1">
+                          <span className="whitespace-nowrap">PAN: {item.proposer_pan}</span>
                           {item.proposer_aadhar && (
-                            <span className="ml-1.5 text-sky-800 bg-sky-50 px-1 py-0.5 rounded border border-sky-200">
+                            <span className="whitespace-nowrap text-sky-800 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200">
                               Aadhaar: {item.proposer_aadhar}
                             </span>
                           )}
                         </div>
-                        <div className="text-[10px] text-gray-400">DOB: {item.proposer_dob}</div>
+                        <div className="text-[10px] text-gray-400 whitespace-nowrap mt-0.5">DOB: {item.proposer_dob}</div>
                       </td>
 
                       {/* Contact */}
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-1.5 font-semibold text-gray-800">
-                          <Phone className="w-3 h-3 text-[#84BD3C]" />
+                      <td className="py-3 px-3">
+                        <div className="flex items-center gap-1.5 font-semibold text-gray-800 whitespace-nowrap">
+                          <Phone className="w-3 h-3 text-[#84BD3C] shrink-0" />
                           <span>+91 {item.proposer_mobile}</span>
                         </div>
                         <div className="flex items-center gap-1.5 text-gray-500 text-[11px] mt-0.5">
-                          <Mail className="w-3 h-3 text-gray-400" />
-                          <span className="truncate max-w-[140px]">{item.proposer_email}</span>
+                          <Mail className="w-3 h-3 text-gray-400 shrink-0" />
+                          <span className="truncate max-w-[140px]" title={item.proposer_email}>{item.proposer_email}</span>
                         </div>
                       </td>
 
                       {/* Policy & Family */}
-                      <td className="py-3.5 px-4">
-                        <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
+                      <td className="py-3 px-3">
+                        <span className="inline-block whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
                           {item.policy_type}
                         </span>
-                        <div className="text-[11px] text-gray-600 mt-1">
+                        <div className="text-[11px] text-gray-600 mt-1 whitespace-nowrap">
                           {item.adults_count} Adults, {item.kids_count} Kids
                         </div>
                       </td>
 
                       {/* Medical Alert */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         {item.has_pre_existing_illness ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                            <AlertTriangle className="w-3 h-3" />
+                            <AlertTriangle className="w-3 h-3 shrink-0" />
                             <span>Pre-Existing</span>
                           </span>
                         ) : (
@@ -897,17 +897,17 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
                       </td>
 
                       {/* Nominee */}
-                      <td className="py-3.5 px-4">
-                        <div className="font-semibold text-gray-800">{item.nominee_name}</div>
-                        <div className="text-[10px] text-gray-500">{item.nominee_bank_name || item.nominee_relation || "Nominee"}</div>
+                      <td className="py-3 px-3">
+                        <div className="font-semibold text-gray-800 whitespace-nowrap">{item.nominee_name}</div>
+                        <div className="text-[10px] text-gray-500 truncate max-w-[120px]">{item.nominee_bank_name || item.nominee_relation || "Nominee"}</div>
                       </td>
 
                       {/* Status Dropdown */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-3">
                         <select
                           value={item.status}
                           onChange={(e) => handleQuickStatusChange(item.id, e.target.value)}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border ${statusStyle.bg} ${statusStyle.text} ${statusStyle.border} focus:outline-none`}
+                          className={`px-2 py-1 rounded-lg text-[11px] font-bold border ${statusStyle.bg} ${statusStyle.text} ${statusStyle.border} focus:outline-none cursor-pointer`}
                         >
                           {STATUS_OPTIONS.filter((s) => s !== "ALL").map((st) => (
                             <option key={st} value={st}>{st}</option>
@@ -916,7 +916,7 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
                       </td>
 
                       {/* Inline Editable Notes */}
-                      <td className="py-3.5 px-4 align-top">
+                      <td className="py-3 px-3 align-middle">
                         <InlineNotesCell
                           note={item.notes || ""}
                           onSave={(nextNote) => handleInlineNoteSave(item.id, nextNote)}
@@ -924,7 +924,7 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
                       </td>
 
                       {/* Actions */}
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"

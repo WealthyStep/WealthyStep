@@ -61,7 +61,7 @@ export function InlineNotesCell({
 
   if (isEditing) {
     return (
-      <div className="min-w-[200px] max-w-[260px] space-y-1.5">
+      <div className="min-w-[160px] max-w-[210px] space-y-1.5">
         <textarea
           rows={2}
           autoFocus
@@ -112,7 +112,7 @@ export function InlineNotesCell({
   }
 
   return (
-    <div className="min-w-[180px] max-w-[240px]">
+    <div className="min-w-[140px] max-w-[190px]">
       {note && note.trim() ? (
         <div className="group bg-[#FAFBF7] border border-gray-200/80 rounded-xl p-2 space-y-1.5">
           <p className="text-[11px] text-gray-800 whitespace-pre-wrap break-words leading-snug">

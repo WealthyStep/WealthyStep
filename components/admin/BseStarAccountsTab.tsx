@@ -876,16 +876,16 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#FAFBF7] border-b border-gray-200 text-[#180D45] font-extrabold uppercase tracking-wider text-[11px]">
+              <thead className="bg-[#FAFBF7] border-b border-gray-200 text-[#180D45] font-extrabold uppercase tracking-wider text-[10px] whitespace-nowrap">
                 <tr>
-                  <th className="py-3 px-4">Applicant</th>
-                  <th className="py-3 px-4">PAN &amp; KYC</th>
-                  <th className="py-3 px-4">Bank &amp; Account</th>
-                  <th className="py-3 px-4">Nominees</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Notes</th>
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-3 px-3">Applicant</th>
+                  <th className="py-3 px-3">PAN &amp; KYC</th>
+                  <th className="py-3 px-3">Bank &amp; Account</th>
+                  <th className="py-3 px-3">Nominees</th>
+                  <th className="py-3 px-3">Status</th>
+                  <th className="py-3 px-3">Notes</th>
+                  <th className="py-3 px-3">Date</th>
+                  <th className="py-3 px-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -896,23 +896,23 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
                     border: "border-gray-200",
                   };
                   return (
-                    <tr key={acc.id} className="hover:bg-gray-50/70 transition-colors">
+                    <tr key={acc.id} className="hover:bg-gray-50/70 transition-colors align-middle">
                       {/* Applicant */}
-                      <td className="py-3.5 px-4">
-                        <div className="font-bold text-[#180D45] text-sm">{acc.full_name}</div>
-                        <div className="text-gray-500 text-[11px] flex items-center gap-2 mt-0.5">
-                          <span>+91 {acc.mobile}</span>
+                      <td className="py-3 px-3">
+                        <div className="font-bold text-[#180D45] text-[13px]">{acc.full_name}</div>
+                        <div className="text-gray-500 text-[11px] flex items-center gap-1.5 mt-0.5">
+                          <span className="whitespace-nowrap">+91 {acc.mobile}</span>
                           <span>&bull;</span>
-                          <span className="truncate max-w-[150px]">{acc.email}</span>
+                          <span className="truncate max-w-[130px]" title={acc.email}>{acc.email}</span>
                         </div>
                       </td>
 
                       {/* PAN & KYC */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <div className="font-mono font-bold text-[#180D45]">{acc.pan_number}</div>
                         <div className="mt-1">
                           <span
-                            className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                            className={`inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                               acc.is_kyc_done === "Yes"
                                 ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                                 : "bg-amber-50 text-amber-700 border-amber-200"
@@ -924,29 +924,29 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
                       </td>
 
                       {/* Bank & Account */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-3">
                         <div className="font-bold text-[#180D45]">{acc.bank_name}</div>
-                        <div className="text-gray-500 font-mono text-[11px]">
+                        <div className="text-gray-500 font-mono text-[11px] whitespace-nowrap">
                           {acc.account_number} ({acc.ifsc_code})
                         </div>
                       </td>
 
                       {/* Nominees */}
-                      <td className="py-3.5 px-4">
-                        <span className="font-bold text-[#180D45]">{acc.nominees_count} Nominee(s)</span>
+                      <td className="py-3 px-3">
+                        <span className="font-bold text-[#180D45] whitespace-nowrap">{acc.nominees_count} Nominee(s)</span>
                         {acc.nominees && acc.nominees[0] && (
-                          <div className="text-[11px] text-gray-500 truncate max-w-[140px]">
+                          <div className="text-[11px] text-gray-500 truncate max-w-[130px]">
                             {acc.nominees[0].name} ({acc.nominees[0].percentage}%)
                           </div>
                         )}
                       </td>
 
                       {/* Status */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-3">
                         <select
                           value={acc.status}
                           onChange={(e) => handleStatusUpdate(acc.id, e.target.value)}
-                          className={`text-xs font-bold rounded-lg px-2.5 py-1 border transition-all cursor-pointer ${statusStyle.bg} ${statusStyle.text} ${statusStyle.border}`}
+                          className={`text-xs font-bold rounded-lg px-2 py-1 border transition-all cursor-pointer ${statusStyle.bg} ${statusStyle.text} ${statusStyle.border}`}
                         >
                           {BSE_STATUS_OPTIONS.map((st) => (
                             <option key={st} value={st}>{st}</option>
@@ -955,7 +955,7 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
                       </td>
 
                       {/* Inline Editable Notes */}
-                      <td className="py-3.5 px-4 align-top">
+                      <td className="py-3 px-3 align-middle">
                         <InlineNotesCell
                           note={acc.admin_notes || ""}
                           onSave={(nextNote) => handleInlineNoteSave(acc.id, nextNote)}
@@ -963,7 +963,7 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
                       </td>
 
                       {/* Date */}
-                      <td className="py-3.5 px-4 text-gray-500 text-[11px]">
+                      <td className="py-3 px-3 text-gray-500 text-[11px] whitespace-nowrap">
                         {new Date(acc.created_at).toLocaleDateString("en-IN", {
                           day: "numeric",
                           month: "short",
@@ -972,7 +972,7 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
                       </td>
 
                       {/* Actions */}
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"

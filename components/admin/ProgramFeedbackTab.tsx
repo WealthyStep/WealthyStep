@@ -1054,15 +1054,15 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-gray-700">
-              <thead className="bg-[#FAFBF7] border-b border-gray-200/80 uppercase text-[10px] font-black text-gray-500 tracking-wider">
+              <thead className="bg-[#FAFBF7] border-b border-gray-200/80 uppercase text-[10px] font-black text-gray-500 tracking-wider whitespace-nowrap">
                 <tr>
-                  <th className="py-3.5 px-4">Participant</th>
-                  <th className="py-3.5 px-4">Contact</th>
-                  <th className="py-3.5 px-4">Profile</th>
-                  <th className="py-3.5 px-4">Interests</th>
-                  <th className="py-3.5 px-4">Status</th>
-                  <th className="py-3.5 px-4">Team Notes</th>
-                  <th className="py-3.5 px-4 text-right">Actions</th>
+                  <th className="py-3 px-3">Participant</th>
+                  <th className="py-3 px-3">Contact</th>
+                  <th className="py-3 px-3">Profile</th>
+                  <th className="py-3 px-3">Interests</th>
+                  <th className="py-3 px-3">Status</th>
+                  <th className="py-3 px-3">Team Notes</th>
+                  <th className="py-3 px-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -1071,18 +1071,18 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
                   const cleanPhone = normalizeMobile(p.mobile);
 
                   return (
-                    <tr key={p.id} className="hover:bg-[#FAFBF7]/60 transition-colors">
+                    <tr key={p.id} className="hover:bg-[#FAFBF7]/60 transition-colors align-middle">
                       {/* Name & Date */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-3">
                         <div className="flex items-center gap-2.5">
                           <div className="w-8 h-8 rounded-xl bg-[#180D45] text-white flex items-center justify-center font-black text-[11px] shrink-0 shadow-2xs">
                             {getInitials(p.name)}
                           </div>
                           <div>
-                            <span className="font-extrabold text-[#180D45] text-xs block">
+                            <span className="font-extrabold text-[#180D45] text-xs block whitespace-nowrap">
                               {p.name}
                             </span>
-                            <span className="text-[10px] text-gray-400 flex items-center gap-1">
+                            <span className="text-[10px] text-gray-400 flex items-center gap-1 whitespace-nowrap">
                               <Clock className="w-2.5 h-2.5" />
                               {new Date(p.created_at).toLocaleDateString("en-IN", {
                                 day: "numeric",
@@ -1095,9 +1095,9 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
                       </td>
 
                       {/* Contact Channels (Direct Call & WhatsApp) */}
-                      <td className="py-3.5 px-4 space-y-1">
-                        <div className="flex items-center gap-1.5 font-mono font-bold text-gray-800">
-                          <Phone className="w-3 h-3 text-gray-400" />
+                      <td className="py-3 px-3 space-y-1">
+                        <div className="flex items-center gap-1.5 font-mono font-bold text-gray-800 whitespace-nowrap">
+                          <Phone className="w-3 h-3 text-gray-400 shrink-0" />
                           <a href={`tel:+91${cleanPhone}`} className="hover:text-[#3C6415] hover:underline">
                             +91 {cleanPhone}
                           </a>
@@ -1112,17 +1112,17 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
                             <MessageCircle className="w-3 h-3" />
                           </a>
                         </div>
-                        <div className="flex items-center gap-1.5 text-gray-500 truncate max-w-[180px]">
+                        <div className="flex items-center gap-1.5 text-gray-500 truncate max-w-[165px]">
                           <Mail className="w-3 h-3 text-gray-400 shrink-0" />
-                          <a href={`mailto:${p.email}`} className="hover:underline truncate">
+                          <a href={`mailto:${p.email}`} className="hover:underline truncate" title={p.email}>
                             {p.email}
                           </a>
                         </div>
                       </td>
 
                       {/* Profile (Age & Occupation) */}
-                      <td className="py-3.5 px-4">
-                        <span className="font-bold text-gray-900 block">{p.age} years</span>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <span className="font-bold text-gray-900 block">{p.age} yrs</span>
                         <span className="text-[11px] text-gray-500 font-medium">{p.occupation}</span>
                       </td>
 

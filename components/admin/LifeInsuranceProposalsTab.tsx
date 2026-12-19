@@ -941,16 +941,16 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#FAFBF7] border-b border-gray-200 text-[#180D45] font-extrabold uppercase tracking-wider text-[11px]">
+              <thead className="bg-[#FAFBF7] border-b border-gray-200 text-[#180D45] font-extrabold uppercase tracking-wider text-[10px] whitespace-nowrap">
                 <tr>
-                  <th className="py-3 px-4">Insured Person</th>
-                  <th className="py-3 px-4">Employment &amp; Income</th>
-                  <th className="py-3 px-4">Medical / Lifestyle</th>
-                  <th className="py-3 px-4">Nominee</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Notes</th>
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-3 px-3">Insured Person</th>
+                  <th className="py-3 px-3">Employment &amp; Income</th>
+                  <th className="py-3 px-3">Medical / Lifestyle</th>
+                  <th className="py-3 px-3">Nominee</th>
+                  <th className="py-3 px-3">Status</th>
+                  <th className="py-3 px-3">Notes</th>
+                  <th className="py-3 px-3">Date</th>
+                  <th className="py-3 px-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -961,11 +961,11 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
                     border: "border-gray-200",
                   };
                   return (
-                    <tr key={prop.id} className="hover:bg-gray-50/70 transition-colors">
+                    <tr key={prop.id} className="hover:bg-gray-50/70 transition-colors align-middle">
                       {/* Insured Person */}
-                      <td className="py-3.5 px-4">
-                        <div className="font-bold text-[#180D45] text-sm">{prop.full_name}</div>
-                        <div className="text-gray-500 text-[11px] flex items-center gap-2 mt-0.5">
+                      <td className="py-3 px-3">
+                        <div className="font-bold text-[#180D45] text-[13px]">{prop.full_name}</div>
+                        <div className="text-gray-500 text-[11px] flex items-center gap-1.5 mt-0.5 whitespace-nowrap">
                           <span>+91 {prop.proposer_mobile}</span>
                           <span>&bull;</span>
                           <span className="font-mono">{prop.pan_number}</span>
@@ -973,18 +973,18 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
                       </td>
 
                       {/* Employment & Income */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-3">
                         <div className="font-bold text-[#180D45]">{prop.company_name}</div>
                         <div className="text-gray-500 text-[11px]">
-                          {prop.designation} &bull; <strong className="text-emerald-700">{prop.annual_income}</strong>
+                          {prop.designation} &bull; <strong className="text-emerald-700 whitespace-nowrap">{prop.annual_income}</strong>
                         </div>
                       </td>
 
                       {/* Medical / Lifestyle */}
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-1.5 flex-wrap">
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${
                               prop.has_pre_existing_illness
                                 ? "bg-rose-50 text-rose-700 border-rose-200"
                                 : "bg-emerald-50 text-emerald-700 border-emerald-200"
@@ -993,7 +993,7 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
                             {prop.has_pre_existing_illness ? "Has Illness" : "No Illness"}
                           </span>
                           {(prop.is_smoker || prop.is_drinker || prop.chews_tobacco) && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
                               Habits
                             </span>
                           )}
@@ -1001,17 +1001,17 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
                       </td>
 
                       {/* Nominee */}
-                      <td className="py-3.5 px-4">
-                        <div className="font-bold text-[#180D45]">{prop.nominee_name}</div>
+                      <td className="py-3 px-3">
+                        <div className="font-bold text-[#180D45] whitespace-nowrap">{prop.nominee_name}</div>
                         <div className="text-[11px] text-gray-500">{prop.nominee_relation}</div>
                       </td>
 
                       {/* Status */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-3">
                         <select
                           value={prop.status}
                           onChange={(e) => handleStatusUpdate(prop.id, e.target.value)}
-                          className={`text-xs font-bold rounded-lg px-2.5 py-1 border transition-all cursor-pointer ${statusStyle.bg} ${statusStyle.text} ${statusStyle.border}`}
+                          className={`text-xs font-bold rounded-lg px-2 py-1 border transition-all cursor-pointer ${statusStyle.bg} ${statusStyle.text} ${statusStyle.border}`}
                         >
                           {LIFE_STATUS_OPTIONS.map((st) => (
                             <option key={st} value={st}>{st}</option>
@@ -1020,7 +1020,7 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
                       </td>
 
                       {/* Inline Editable Notes */}
-                      <td className="py-3.5 px-4 align-top">
+                      <td className="py-3 px-3 align-middle">
                         <InlineNotesCell
                           note={prop.admin_notes || ""}
                           onSave={(nextNote) => handleInlineNoteSave(prop.id, nextNote)}
@@ -1028,7 +1028,7 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
                       </td>
 
                       {/* Date */}
-                      <td className="py-3.5 px-4 text-gray-500 text-[11px]">
+                      <td className="py-3 px-3 text-gray-500 text-[11px] whitespace-nowrap">
                         {new Date(prop.created_at).toLocaleDateString("en-IN", {
                           day: "numeric",
                           month: "short",
@@ -1037,7 +1037,7 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
                       </td>
 
                       {/* Actions */}
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
