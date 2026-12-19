@@ -379,40 +379,40 @@ export default function AdminDashboardPage() {
     [authToken, getAuthHeaders, handleSessionExpired]
   );
 
-  // Fetch initial counts for navigation badges
+  // Fetch initial counts for navigation badges via unified /api/admin/forms endpoint
   const fetchBadgeCounts = useCallback(async () => {
     if (!authToken) return;
     try {
-      const headers = getAuthHeaders();
-      const [hRes, lRes, bRes, fRes] = await Promise.allSettled([
-        fetch("/api/admin/insurance-proposals/?limit=1", { headers, credentials: "include" }),
-        fetch("/api/admin/life-insurance-proposals/?limit=1", { headers, credentials: "include" }),
-        fetch("/api/admin/bse-star-accounts/?limit=1", { headers, credentials: "include" }),
-        fetch("/api/admin/feedback/?limit=1", { headers, credentials: "include" }),
-      ]);
+      const res = await fetch("/api/admin/forms/", {
+        headers: getAuthHeaders(),
+        credentials: "include",
+      });
 
-      if (hRes.status === "fulfilled" && hRes.value.ok) {
-        const d = await hRes.value.json();
-        if (d.proposals) setProposalsCount(d.total ?? d.proposals.length ?? 0);
+      if (res.status === 401) {
+        handleSessionExpired();
+        return;
       }
-      if (lRes.status === "fulfilled" && lRes.value.ok) {
-        const d = await lRes.value.json();
-        if (d.total !== undefined) setLifeInsuranceCount(d.total);
-        else if (d.proposals) setLifeInsuranceCount(d.proposals.length);
-      }
-      if (bRes.status === "fulfilled" && bRes.value.ok) {
-        const d = await bRes.value.json();
-        if (d.total !== undefined) setBseStarCount(d.total);
-        else if (d.accounts) setBseStarCount(d.accounts.length);
-      }
-      if (fRes.status === "fulfilled" && fRes.value.ok) {
-        const d = await fRes.value.json();
-        if (d.feedback) setFeedbackCount(d.total ?? d.feedback.length ?? 0);
+
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.forms) {
+        if (typeof data.forms.health?.count === "number") {
+          setProposalsCount(data.forms.health.count);
+        }
+        if (typeof data.forms.term?.count === "number") {
+          setLifeInsuranceCount(data.forms.term.count);
+        }
+        if (typeof data.forms.mutual_funds?.count === "number") {
+          setBseStarCount(data.forms.mutual_funds.count);
+        }
+        if (typeof data.forms.program_participants?.count === "number") {
+          setFeedbackCount(data.forms.program_participants.count);
+        }
       }
     } catch {
       // silent
     }
-  }, [authToken, getAuthHeaders]);
+  }, [authToken, getAuthHeaders, handleSessionExpired]);
 
   // Initial load once authToken is available
   useEffect(() => {
