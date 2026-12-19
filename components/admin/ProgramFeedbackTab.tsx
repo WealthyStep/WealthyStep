@@ -111,13 +111,13 @@ function buildParticipantWhatsAppUrl(name: string, mobile: string): string {
   const cleanPhone = normalizeMobile(mobile);
   const safeName = (name || "there").trim();
   const message = [
-    `Hi *${safeName}*, 👋`,
+    `Hi *${safeName}*, \u{1F44B}`,
     "",
-    "*Thank You for Being Part of Wealthy Step™!*",
+    "*Thank You for Being Part of Wealthy Step\u2122!*",
     "",
     "We truly appreciate your interest in taking control of your financial journey.",
     "",
-    "───────────────",
+    "\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500",
     "",
     "*What's Next?*",
     "",
@@ -125,9 +125,9 @@ function buildParticipantWhatsAppUrl(name: string, mobile: string): string {
     "",
     "Let's schedule a one-on-one discussion at your convenience. You can choose to meet:",
     "",
-    "• 🏢 At our office",
-    "• 🏠 At your home",
-    "• 💻 Online (Virtual Meeting)",
+    "\u2022 \u{1F3E2} At our office",
+    "\u2022 \u{1F3E0} At your home",
+    "\u2022 \u{1F4BB} Online (Virtual Meeting)",
     "",
     "*Step 2: Make It a Family Conversation*",
     "",
@@ -139,11 +139,12 @@ function buildParticipantWhatsAppUrl(name: string, mobile: string): string {
     "",
     "*Your Financial Journey Starts with One Small Step!*",
     "",
-    "*Wealthy Step™*",
+    "*Wealthy Step\u2122*",
     "_LEGACY THROUGH MINDFUL STEPS_",
   ].join("\n");
 
-  return `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(message)}`;
+  // Use api.whatsapp.com/send directly (bypasses wa.me redirect which can corrupt 4-byte emojis)
+  return `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`;
 }
 
 export function ProgramFeedbackTab({
