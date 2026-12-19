@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, RefreshCw, LogOut, ShieldCheck } from "lucide-react";
+import { Menu, RefreshCw, LogOut, ShieldCheck, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import type { AdminTab } from "./AdminDashboardView";
 
 const TAB_TITLES: Record<AdminTab, { title: string; subtitle: string }> = {
@@ -39,6 +39,8 @@ interface AdminNavbarProps {
   adminEmail: string;
   isSyncing: boolean;
   onOpenMobileSidebar: () => void;
+  isDesktopSidebarOpen?: boolean;
+  onToggleDesktopSidebar?: () => void;
   onSyncMetrics: () => void;
   onLogout: () => void;
 }
@@ -48,6 +50,8 @@ export function AdminNavbar({
   adminEmail,
   isSyncing,
   onOpenMobileSidebar,
+  isDesktopSidebarOpen = true,
+  onToggleDesktopSidebar,
   onSyncMetrics,
   onLogout,
 }: AdminNavbarProps) {
@@ -64,6 +68,22 @@ export function AdminNavbar({
         >
           <Menu className="w-4.5 h-4.5" />
         </button>
+
+        {onToggleDesktopSidebar && (
+          <button
+            type="button"
+            onClick={onToggleDesktopSidebar}
+            className="hidden lg:inline-flex p-2 rounded-xl border border-gray-200 text-gray-700 hover:text-[#180D45] hover:bg-gray-100 transition cursor-pointer"
+            title={isDesktopSidebarOpen ? "Close sidebar" : "Open sidebar"}
+            aria-label={isDesktopSidebarOpen ? "Close sidebar" : "Open sidebar"}
+          >
+            {isDesktopSidebarOpen ? (
+              <PanelLeftClose className="w-4.5 h-4.5" />
+            ) : (
+              <PanelLeftOpen className="w-4.5 h-4.5" />
+            )}
+          </button>
+        )}
 
         <div className="hidden sm:flex w-9 h-9 rounded-xl bg-[#F3F7EB] text-[#3C6415] items-center justify-center shrink-0">
           <ShieldCheck className="w-4.5 h-4.5" />

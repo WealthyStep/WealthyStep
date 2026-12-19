@@ -11,6 +11,7 @@ import {
   History,
   X,
   ExternalLink,
+  PanelLeftClose,
 } from "lucide-react";
 import type { AdminTab } from "./AdminDashboardView";
 
@@ -34,6 +35,8 @@ interface AdminSidebarProps {
   };
   isMobileOpen: boolean;
   onCloseMobile: () => void;
+  isDesktopOpen?: boolean;
+  onToggleDesktop?: () => void;
   realtimeStatus?: "connecting" | "live" | "error";
 }
 
@@ -43,6 +46,8 @@ export function AdminSidebar({
   counts,
   isMobileOpen,
   onCloseMobile,
+  isDesktopOpen = true,
+  onToggleDesktop,
   realtimeStatus = "connecting",
 }: AdminSidebarProps) {
   const mainItems: NavItem[] = [
@@ -130,6 +135,18 @@ export function AdminSidebar({
         >
           <X className="w-4 h-4" />
         </button>
+
+        {onToggleDesktop && (
+          <button
+            type="button"
+            onClick={onToggleDesktop}
+            className="hidden lg:inline-flex p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            title="Collapse sidebar"
+            aria-label="Collapse sidebar"
+          >
+            <PanelLeftClose className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
       {/* Navigation Groups */}
@@ -176,9 +193,14 @@ export function AdminSidebar({
 
   return (
     <>
-      {/* Desktop Fixed Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 border-r border-[#180D45]/10 sticky top-0 h-screen">
-        {sidebarContent}
+      {/* Desktop Collapsible Sidebar */}
+      <aside
+        className={`hidden lg:block shrink-0 sticky top-0 h-screen transition-all duration-200 ease-in-out overflow-hidden ${
+          isDesktopOpen ? "w-64 border-r border-[#180D45]/10" : "w-0 border-r-0"
+        }`}
+        aria-hidden={!isDesktopOpen}
+      >
+        <div className="w-64 h-full">{sidebarContent}</div>
       </aside>
 
       {/* Mobile Drawer Overlay */}

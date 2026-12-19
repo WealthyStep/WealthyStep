@@ -113,6 +113,25 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
     () => new Set([initialTab || resolveTabFromPathname(pathname)])
   );
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState(true);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = localStorage.getItem("ws_admin_sidebar_open");
+    if (saved === "false") {
+      setIsDesktopSidebarOpen(false);
+    }
+  }, []);
+
+  const toggleDesktopSidebar = useCallback(() => {
+    setIsDesktopSidebarOpen((prev) => {
+      const next = !prev;
+      if (typeof window !== "undefined") {
+        localStorage.setItem("ws_admin_sidebar_open", String(next));
+      }
+      return next;
+    });
+  }, []);
 
   // Metric & Badge Counts
   const [clientsCount, setClientsCount] = useState(0);
@@ -498,6 +517,8 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
         }}
         isMobileOpen={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        isDesktopOpen={isDesktopSidebarOpen}
+        onToggleDesktop={toggleDesktopSidebar}
         realtimeStatus={realtimeStatus}
       />
 
@@ -507,6 +528,8 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
           adminEmail={adminUser.email || "admin@wealthystep.com"}
           isSyncing={isLoadingMetrics}
           onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
+          isDesktopSidebarOpen={isDesktopSidebarOpen}
+          onToggleDesktopSidebar={toggleDesktopSidebar}
           onSyncMetrics={() => {
             fetchStorageMetrics(true);
             fetchBadgeCounts();
