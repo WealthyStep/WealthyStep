@@ -117,8 +117,6 @@ function buildParticipantWhatsAppUrl(name: string, mobile: string): string {
     "",
     "We truly appreciate your interest in taking control of your financial journey.",
     "",
-    "\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500",
-    "",
     "*What's Next?*",
     "",
     "*Step 1: Let's Connect!*",
