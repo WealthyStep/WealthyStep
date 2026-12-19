@@ -329,10 +329,15 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
 
   useEffect(() => {
     if (authToken) {
-      fetchStorageMetrics();
       fetchBadgeCounts();
     }
-  }, [authToken, fetchStorageMetrics, fetchBadgeCounts]);
+  }, [authToken, fetchBadgeCounts]);
+
+  useEffect(() => {
+    if (authToken && activeTab === "overview" && !storageMetrics) {
+      fetchStorageMetrics();
+    }
+  }, [authToken, activeTab, storageMetrics, fetchStorageMetrics]);
 
   // Real-time listener for badge counts & dashboard summary across all tables
   useEffect(() => {

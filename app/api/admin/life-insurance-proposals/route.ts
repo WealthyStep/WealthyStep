@@ -134,7 +134,8 @@ export async function GET(request: Request) {
         .from("audit_logs")
         .select("*")
         .eq("action", "LIFE_INSURANCE_PROPOSAL_SUBMITTED")
-        .order("created_at", { ascending: false }),
+        .order("created_at", { ascending: false })
+        .limit(100),
     ]);
 
     if (error) {

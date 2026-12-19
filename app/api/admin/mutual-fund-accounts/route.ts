@@ -34,7 +34,15 @@ export async function GET(request: Request) {
       );
     }
 
-    const { data: accounts, error } = await dbQuery;
+    const [{ data: accounts, error }, { data: auditRows }] = await Promise.all([
+      dbQuery,
+      supabaseServer
+        .from("audit_logs")
+        .select("*")
+        .in("action", ["MUTUAL_FUNDS_ACCOUNT_SUBMITTED", "BSE_STAR_MF_APPLICATION_SUBMITTED"])
+        .order("created_at", { ascending: false })
+        .limit(100),
+    ]);
 
     if (error) {
       // Seamless Fail-Safe if bse_star_mf_accounts table has not yet been executed in Supabase
@@ -44,12 +52,6 @@ export async function GET(request: Request) {
         error.message?.includes("schema cache") ||
         error.message?.includes("does not exist")
       ) {
-        const { data: auditRows } = await supabaseServer
-          .from("audit_logs")
-          .select("*")
-          .in("action", ["MUTUAL_FUNDS_ACCOUNT_SUBMITTED", "BSE_STAR_MF_APPLICATION_SUBMITTED"])
-          .order("created_at", { ascending: false });
-
         const fallbackAccounts = (auditRows || []).map((row: any) => ({
           id: row.target_id || row.id,
           full_name: row.details?.fullName || row.details?.full_name || "Applicant",
@@ -128,12 +130,6 @@ export async function GET(request: Request) {
     let mergedAccounts = primaryAccounts;
 
     try {
-      const { data: auditRows } = await supabaseServer
-        .from("audit_logs")
-        .select("*")
-        .in("action", ["MUTUAL_FUNDS_ACCOUNT_SUBMITTED", "BSE_STAR_MF_APPLICATION_SUBMITTED"])
-        .order("created_at", { ascending: false });
-
       if (auditRows && auditRows.length > 0) {
         const auditHolderByTarget = new Map<string, string>();
         for (const r of auditRows) {
