@@ -984,7 +984,7 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
           <select
             value={occupationFilter}
             onChange={(e) => setOccupationFilter(e.target.value)}
-            className="px-2.5 py-1 rounded-lg bg-[#FAFBF7] border border-gray-200 text-xs font-bold text-gray-700 focus:outline-none focus:ring-1 focus:ring-[#84BD3C] cursor-pointer"
+            className="h-10 px-3 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-700 focus:outline-none focus:border-[#180D45] cursor-pointer"
           >
             <option value="ALL">All Occupations</option>
             {OCCUPATION_OPTIONS.map((occ) => (
@@ -998,7 +998,7 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
           <select
             value={interestFilter}
             onChange={(e) => setInterestFilter(e.target.value)}
-            className="px-2.5 py-1 rounded-lg bg-[#FAFBF7] border border-gray-200 text-xs font-bold text-gray-700 focus:outline-none focus:ring-1 focus:ring-[#84BD3C] cursor-pointer"
+            className="h-10 px-3 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-700 focus:outline-none focus:border-[#180D45] cursor-pointer"
           >
             <option value="ALL">All Goals / Interests</option>
             {INTEREST_OPTIONS.map((int) => (
