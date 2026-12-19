@@ -1,5 +1,5 @@
 import { AdminDashboardView } from "@/components/admin/AdminDashboardView";
 
 export default function AdminDashboardPage() {
-  return <AdminDashboardView initialTab="clients" />;
+  return <AdminDashboardView initialTab="overview" />;
 }

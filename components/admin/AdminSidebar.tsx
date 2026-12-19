@@ -1,0 +1,184 @@
+"use client";
+
+import React from "react";
+import {
+  LayoutDashboard,
+  Users,
+  HeartPulse,
+  ShieldCheck,
+  TrendingUp,
+  Sparkles,
+  History,
+  X,
+  ExternalLink,
+} from "lucide-react";
+import type { AdminTab } from "./AdminDashboardView";
+
+interface NavItem {
+  id: AdminTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  badge?: number;
+  accent?: string;
+}
+
+interface AdminSidebarProps {
+  activeTab: AdminTab;
+  onSelectTab: (tab: AdminTab) => void;
+  counts: {
+    clients: number;
+    proposals: number;
+    lifeInsurance: number;
+    bseStar: number;
+    feedback: number;
+  };
+  isMobileOpen: boolean;
+  onCloseMobile: () => void;
+}
+
+export function AdminSidebar({
+  activeTab,
+  onSelectTab,
+  counts,
+  isMobileOpen,
+  onCloseMobile,
+}: AdminSidebarProps) {
+  const mainItems: NavItem[] = [
+    { id: "overview", label: "Dashboard", icon: LayoutDashboard },
+    { id: "clients", label: "Client Vault", icon: Users, badge: counts.clients },
+  ];
+
+  const formItems: NavItem[] = [
+    { id: "proposals", label: "Health Proposals", icon: HeartPulse, badge: counts.proposals },
+    { id: "life-insurance", label: "Life Proposals", icon: ShieldCheck, badge: counts.lifeInsurance },
+    { id: "bse-star", label: "Mutual Funds", icon: TrendingUp, badge: counts.bseStar },
+    { id: "feedback", label: "Participants Form", icon: Sparkles, badge: counts.feedback },
+  ];
+
+  const systemItems: NavItem[] = [
+    { id: "audit", label: "Audit Logs", icon: History },
+  ];
+
+  const renderGroup = (title: string, items: NavItem[]) => (
+    <div className="space-y-1">
+      <p className="px-3 text-[10px] font-black uppercase tracking-widest text-white/40">
+        {title}
+      </p>
+      {items.map((item) => {
+        const Icon = item.icon;
+        const isActive = activeTab === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => {
+              onSelectTab(item.id);
+              onCloseMobile();
+            }}
+            className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              isActive
+                ? "bg-[#84BD3C] text-[#180D45] shadow-md"
+                : "text-white/75 hover:text-white hover:bg-white/10"
+            }`}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-[#180D45]" : "text-[#84BD3C]"}`} />
+              <span className="truncate">{item.label}</span>
+            </span>
+            {typeof item.badge === "number" && (
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
+                  isActive
+                    ? "bg-[#180D45] text-white"
+                    : "bg-white/15 text-white/90"
+                }`}
+              >
+                {item.badge}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const sidebarContent = (
+    <div className="flex flex-col h-full bg-[#180D45] text-white select-none">
+      {/* Brand Header */}
+      <div className="h-16 px-4 flex items-center justify-between border-b border-white/10 shrink-0">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-[#84BD3C] text-[#180D45] flex items-center justify-center font-black text-sm shadow-sm">
+            WS
+          </div>
+          <div>
+            <div className="font-black text-sm tracking-tight text-white leading-tight">
+              Wealthy Step<span className="text-[#84BD3C]">™</span>
+            </div>
+            <div className="text-[10px] font-semibold text-white/50 tracking-wider uppercase">
+              Admin Console
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onCloseMobile}
+          className="lg:hidden p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 cursor-pointer"
+          aria-label="Close sidebar"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Navigation Groups */}
+      <nav className="flex-1 overflow-y-auto px-3 py-5 space-y-6">
+        {renderGroup("Overview & Vault", mainItems)}
+        {renderGroup("Client Forms", formItems)}
+        {renderGroup("Compliance & Logs", systemItems)}
+      </nav>
+
+      {/* Bottom Live Indicator & Public Site Link */}
+      <div className="p-3 border-t border-white/10 space-y-2.5 shrink-0">
+        <div className="px-3 py-2 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between text-[11px]">
+          <span className="text-white/70 font-semibold">Realtime Sync</span>
+          <span className="inline-flex items-center gap-1.5 text-[#84BD3C] font-bold">
+            <span className="w-2 h-2 rounded-full bg-[#84BD3C] animate-pulse" />
+            Live
+          </span>
+        </div>
+
+        <a
+          href="/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white/85 text-[11px] font-bold transition-colors"
+        >
+          <span>Open Live Website</span>
+          <ExternalLink className="w-3 h-3" />
+        </a>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Desktop Fixed Sidebar */}
+      <aside className="hidden lg:block w-64 shrink-0 border-r border-[#180D45]/10 sticky top-0 h-screen">
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile Drawer Overlay */}
+      {isMobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+            onClick={onCloseMobile}
+          />
+          <aside className="relative w-72 max-w-[82vw] h-full z-10 shadow-2xl">
+            {sidebarContent}
+          </aside>
+        </div>
+      )}
+    </>
+  );
+}

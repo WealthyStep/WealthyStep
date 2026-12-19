@@ -17,10 +17,12 @@ export function InlineNotesCell({
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(note || "");
   const [isSaving, setIsSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isEditing) {
       setDraft(note || "");
+      setErrorMsg(null);
     }
   }, [note, isEditing]);
 
@@ -28,12 +30,16 @@ export function InlineNotesCell({
     const trimmed = draft.trim();
     if (trimmed === (note || "").trim()) {
       setIsEditing(false);
+      setErrorMsg(null);
       return;
     }
     setIsSaving(true);
+    setErrorMsg(null);
     try {
       await onSave(trimmed);
       setIsEditing(false);
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Failed to save note");
     } finally {
       setIsSaving(false);
     }
@@ -41,10 +47,13 @@ export function InlineNotesCell({
 
   const handleDelete = async () => {
     setIsSaving(true);
+    setErrorMsg(null);
     try {
       await onSave("");
       setDraft("");
       setIsEditing(false);
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Failed to delete note");
     } finally {
       setIsSaving(false);
     }
@@ -86,6 +95,7 @@ export function InlineNotesCell({
             disabled={isSaving}
             onClick={() => {
               setDraft(note || "");
+              setErrorMsg(null);
               setIsEditing(false);
             }}
             className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-gray-100 text-gray-600 text-[10px] font-bold hover:bg-gray-200 cursor-pointer"
@@ -94,6 +104,9 @@ export function InlineNotesCell({
             <span>Cancel</span>
           </button>
         </div>
+        {errorMsg && (
+          <p className="text-[10px] font-semibold text-rose-600">{errorMsg}</p>
+        )}
       </div>
     );
   }

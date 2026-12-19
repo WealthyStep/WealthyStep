@@ -70,6 +70,8 @@ function styleHeaderRow(row: ExcelJS.Row) {
   });
 }
 
+let isExportingExcel = false;
+
 /**
  * Generates and downloads a formatted .xlsx Excel workbook containing every field
  * of a single admin record (including nested tables like members, nominees, files, and notes).
@@ -83,6 +85,9 @@ export async function exportRecordToExcel({
   rawRecord,
   coveredKeys = [],
 }: ExportRecordExcelOptions): Promise<void> {
+  if (isExportingExcel) return;
+  isExportingExcel = true;
+  try {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Wealthy Step Admin";
   workbook.created = new Date();
@@ -210,5 +215,8 @@ export async function exportRecordToExcel({
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } finally {
+    isExportingExcel = false;
+  }
 }

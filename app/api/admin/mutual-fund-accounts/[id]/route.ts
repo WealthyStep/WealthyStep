@@ -5,6 +5,20 @@ import { recordAuditLog } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
+async function findAuditFallbackRow(id: string) {
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+  const query = supabaseServer
+    .from("audit_logs")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(1);
+
+  const { data } = await (isUuid
+    ? query.or(`target_id.eq.${id},id.eq.${id}`).maybeSingle()
+    : query.eq("target_id", id).maybeSingle());
+  return data;
+}
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -26,14 +40,8 @@ export async function GET(
       return NextResponse.json({ account });
     }
 
-    // 2. Fail-Safe: Audit Log Fallback
-    const { data: auditRow } = await supabaseServer
-      .from("audit_logs")
-      .select("*")
-      .eq("target_id", id)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    // 2. Fail-Safe: Audit Log Fallback (match by target_id or id)
+    const auditRow = await findAuditFallbackRow(id);
 
     if (auditRow) {
       const fallback = {
@@ -154,14 +162,8 @@ export async function PATCH(
       return NextResponse.json({ success: true, account: updated });
     }
 
-    // 2. Audit Log Fallback Update
-    const { data: auditRow } = await supabaseServer
-      .from("audit_logs")
-      .select("*")
-      .eq("target_id", id)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    // 2. Audit Log Fallback Update (match by target_id or id)
+    const auditRow = await findAuditFallbackRow(id);
 
     if (auditRow) {
       const existingDetails = auditRow.details || {};
