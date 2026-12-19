@@ -27,6 +27,7 @@ import {
   HeartPulse,
   Briefcase,
   Award,
+  FileSpreadsheet,
 } from "lucide-react";
 import { LifeInsuranceFileMeta } from "@/lib/life-insurance-validation";
 import { supabaseBrowser } from "@/lib/supabase-browser";
@@ -36,6 +37,9 @@ import {
   INITIAL_DATE_FILTER,
   matchesDateFilter,
 } from "./DateFilterControls";
+import { exportRecordToExcel } from "@/lib/admin-excel-export";
+import { StatusMultiSelectFilter } from "./StatusMultiSelectFilter";
+import { InlineNotesCell } from "./InlineNotesCell";
 
 export interface LifeInsuranceProposalRecord {
   id: string;
@@ -121,9 +125,21 @@ interface LifeInsuranceProposalsTabProps {
   onTotalCountChange?: (count: number) => void;
 }
 
+const LIFE_STATUS_OPTIONS = [
+  "New",
+  "In Progress",
+  "Under Review",
+  "Medical Scheduled",
+  "Policy Issued",
+  "Follow-up Needed",
+  "Rejected",
+] as const;
+
 const STATUS_COLORS: Record<string, { bg: string; text: string; border: string }> = {
   New: { bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-200" },
   new: { bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-200" },
+  "In Progress": { bg: "bg-indigo-50", text: "text-indigo-700", border: "border-indigo-200" },
+  in_progress: { bg: "bg-indigo-50", text: "text-indigo-700", border: "border-indigo-200" },
   "Under Review": { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
   under_review: { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
   "Medical Scheduled": { bg: "bg-purple-50", text: "text-purple-700", border: "border-purple-200" },
@@ -144,13 +160,18 @@ export function LifeInsuranceProposalsTab({
   const [proposals, setProposals] = useState<LifeInsuranceProposalRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [statusFilters, setStatusFilters] = useState<string[]>([]);
   const [empFilter, setEmpFilter] = useState("ALL");
   const [dateFilter, setDateFilter] = useState<DateFilterValue>(INITIAL_DATE_FILTER);
 
   const filteredProposals = useMemo(
-    () => proposals.filter((p) => matchesDateFilter(p.created_at, dateFilter)),
-    [proposals, dateFilter]
+    () =>
+      proposals.filter(
+        (p) =>
+          (statusFilters.length === 0 || statusFilters.includes(p.status)) &&
+          matchesDateFilter(p.created_at, dateFilter)
+      ),
+    [proposals, statusFilters, dateFilter]
   );
 
   // Detail Modal
@@ -181,7 +202,6 @@ export function LifeInsuranceProposalsTab({
     try {
       const params = new URLSearchParams();
       if (searchQuery) params.set("q", searchQuery);
-      if (statusFilter !== "ALL") params.set("status", statusFilter);
       if (empFilter !== "ALL") params.set("employmentType", empFilter);
 
       const authHeaders: Record<string, string> = {};
@@ -216,7 +236,7 @@ export function LifeInsuranceProposalsTab({
     } finally {
       if (!isSilent) setIsLoading(false);
     }
-  }, [authToken, searchQuery, statusFilter, empFilter, handleSessionExpired, showFeedback, onTotalCountChange]);
+  }, [authToken, searchQuery, empFilter, handleSessionExpired, showFeedback, onTotalCountChange]);
 
   const handleDownloadAttachment = async (file: LifeInsuranceFileMeta) => {
     try {
@@ -338,6 +358,44 @@ export function LifeInsuranceProposalsTab({
       }
     } catch (e) {
       showFeedback("error", "Error updating status");
+    }
+  };
+
+  // Inline Note CRUD (Add / Edit / Delete directly in table row)
+  const handleInlineNoteSave = async (id: string, nextNote: string) => {
+    if (!authToken) return;
+    try {
+      const authHeaders: Record<string, string> = { "Content-Type": "application/json" };
+      if (authToken && authToken !== "cookie-authenticated") {
+        authHeaders["Authorization"] = `Bearer ${authToken}`;
+      }
+      const res = await fetch(`/api/admin/life-insurance-proposals/${id}/`, {
+        method: "PATCH",
+        headers: authHeaders,
+        credentials: "include",
+        body: JSON.stringify({ admin_notes: nextNote }),
+      });
+
+      if (res.status === 401) {
+        handleSessionExpired();
+        return;
+      }
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to update note");
+      }
+
+      setProposals((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, admin_notes: nextNote } : p))
+      );
+      if (selectedProposal?.id === id) {
+        setSelectedProposal((prev) => (prev ? { ...prev, admin_notes: nextNote } : null));
+      }
+      showFeedback("success", nextNote ? "Note saved" : "Note deleted");
+    } catch (err: any) {
+      showFeedback("error", err.message || "Failed to save note");
+      throw err;
     }
   };
 
@@ -498,6 +556,149 @@ export function LifeInsuranceProposalsTab({
     document.body.appendChild(dlAnchor);
     dlAnchor.click();
     dlAnchor.remove();
+  };
+
+  const handleExportSingleExcel = async (prop: LifeInsuranceProposalRecord) => {
+    try {
+      const fileRows: Array<Array<unknown>> = [];
+      const addFiles = (category: string, files?: LifeInsuranceFileMeta[]) => {
+        (files || []).forEach((f) => {
+          fileRows.push([
+            category,
+            f.fileName,
+            f.fileType,
+            f.fileSize ? `${(f.fileSize / 1024).toFixed(1)} KB` : "—",
+            f.fileUrl || f.fileKey || "Embedded",
+          ]);
+        });
+      };
+      addFiles("Aadhaar", prop.aadhar_files);
+      addFiles("PAN", prop.pan_files);
+      addFiles("Selfie / Photo", prop.selfie_files);
+      addFiles("Cancelled Cheque", prop.cheque_files);
+      addFiles("Company ID", prop.company_id_files);
+      addFiles("Payslips", prop.payslip_files);
+      addFiles("Other Documents", prop.other_files);
+
+      await exportRecordToExcel({
+        fileNamePrefix: "Life_Term_Insurance",
+        clientName: prop.full_name,
+        reportTitle: "Life & Term Insurance Proposal",
+        rawRecord: prop as unknown as Record<string, unknown>,
+        coveredKeys: [
+          "aadhar_files",
+          "pan_files",
+          "selfie_files",
+          "cheque_files",
+          "company_id_files",
+          "payslip_files",
+          "other_files",
+          "followup_notes",
+        ],
+        sections: [
+          {
+            title: "1. Insured Person Details",
+            fields: [
+              { label: "Proposal ID", value: prop.id },
+              { label: "Proposal Ref", value: prop.proposal_ref },
+              { label: "Full Name", value: prop.full_name },
+              { label: "Mobile", value: prop.proposer_mobile },
+              { label: "Email", value: prop.proposer_email },
+              { label: "Date of Birth", value: prop.dob },
+              { label: "Marital Status", value: prop.marital_status },
+              { label: "Qualification", value: prop.qualification },
+              { label: "Height", value: prop.height },
+              { label: "Weight (kg)", value: prop.weight },
+              { label: "Father's Full Name", value: prop.father_full_name },
+              { label: "Mother's Full Name", value: prop.mother_full_name },
+              { label: "Current Address", value: prop.current_address },
+              { label: "Existing Policies", value: prop.has_existing_policies },
+              { label: "Existing Coverage", value: prop.existing_coverage },
+            ],
+          },
+          {
+            title: "2. Employment & Income",
+            fields: [
+              { label: "Employment Type", value: prop.employment_type },
+              { label: "Company / Business Name", value: prop.company_name },
+              { label: "Designation", value: prop.designation },
+              { label: "Company Email", value: prop.company_email },
+              { label: "Industry", value: prop.industry },
+              { label: "Annual Income", value: prop.annual_income },
+            ],
+          },
+          {
+            title: "3. Medical & Lifestyle Disclosures",
+            fields: [
+              { label: "Pre-Existing Illness", value: prop.has_pre_existing_illness },
+              { label: "Pre-Existing Details", value: prop.pre_existing_details },
+              { label: "Smoker", value: prop.is_smoker },
+              { label: "Drinker", value: prop.is_drinker },
+              { label: "Chews Tobacco", value: prop.chews_tobacco },
+            ],
+          },
+          {
+            title: "4. KYC & Proposer Bank Details",
+            fields: [
+              { label: "PAN Number", value: prop.pan_number },
+              { label: "Aadhaar Number", value: prop.aadhar_number },
+              { label: "Bank Name", value: prop.proposer_bank_name },
+              { label: "Account Holder Name", value: prop.proposer_bank_account_name },
+              { label: "Account Number", value: prop.proposer_bank_account_number },
+              { label: "IFSC Code", value: prop.proposer_bank_ifsc },
+              { label: "Branch", value: prop.proposer_bank_branch },
+            ],
+          },
+          {
+            title: "5. Nominee & Nominee Bank Details",
+            fields: [
+              { label: "Nominee Name", value: prop.nominee_name },
+              { label: "Is Nominee Minor", value: prop.is_nominee_minor },
+              { label: "Nominee Relation", value: prop.nominee_relation },
+              { label: "Nominee DOB", value: prop.nominee_dob },
+              { label: "Nominee Address Option", value: prop.nominee_address_option },
+              { label: "Nominee Address", value: prop.nominee_address },
+              { label: "Nominee Mobile", value: prop.nominee_mobile },
+              { label: "Nominee Email", value: prop.nominee_email },
+              { label: "Nominee Bank Name", value: prop.nominee_bank_name },
+              { label: "Nominee Account Holder", value: prop.nominee_bank_account_name },
+              { label: "Nominee Account Number", value: prop.nominee_bank_account_number },
+              { label: "Nominee IFSC Code", value: prop.nominee_bank_ifsc },
+              { label: "Nominee Account Type", value: prop.nominee_bank_account_type },
+            ],
+          },
+          {
+            title: "6. Status, Notes & Metadata",
+            fields: [
+              { label: "Status", value: prop.status },
+              { label: "Priority", value: prop.priority },
+              { label: "Client Notes", value: prop.client_notes || prop.notes },
+              { label: "Admin Notes", value: prop.admin_notes },
+              { label: "Source", value: prop.source },
+              { label: "IP Address", value: prop.ip_address },
+              { label: "Submitted At", value: new Date(prop.created_at).toLocaleString("en-IN") },
+              { label: "Last Updated", value: new Date(prop.updated_at).toLocaleString("en-IN") },
+            ],
+          },
+        ],
+        extraSheets: [
+          {
+            sheetName: "Uploaded Documents",
+            headers: ["Category", "File Name", "MIME Type", "Size", "File URL / Key"],
+            rows: fileRows,
+          },
+          {
+            sheetName: "Follow-Up Notes",
+            headers: ["Timestamp", "Author", "Note"],
+            rows: (prop.followup_notes || []).map((n) => [n.createdAt, n.author, n.text]),
+          },
+        ],
+      });
+      showFeedback("success", `Exported ${prop.full_name}'s details to Excel.`);
+    } catch (err) {
+      console.error("Life Excel export error:", err);
+      showFeedback("error", "Failed to export Excel sheet.");
+    }
   };
 
   // Import JSON / Records
@@ -700,20 +901,12 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
           />
         </div>
 
-        {/* Status Filter */}
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="h-10 px-3 rounded-xl border border-gray-200 text-xs bg-white focus:outline-none focus:border-[#180D45]"
-        >
-          <option value="ALL">All Application Statuses</option>
-          <option value="New">New</option>
-          <option value="Under Review">Under Review</option>
-          <option value="Medical Scheduled">Medical Scheduled</option>
-          <option value="Policy Issued">Policy Issued</option>
-          <option value="Follow-up Needed">Follow-up Needed</option>
-          <option value="Rejected">Rejected</option>
-        </select>
+        {/* Multi-Select Status Filter */}
+        <StatusMultiSelectFilter
+          options={LIFE_STATUS_OPTIONS}
+          selected={statusFilters}
+          onChange={setStatusFilters}
+        />
 
         {/* Employment Filter */}
         <select
@@ -752,6 +945,7 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
                   <th className="py-3 px-4">Medical / Lifestyle</th>
                   <th className="py-3 px-4">Nominee</th>
                   <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4">Notes</th>
                   <th className="py-3 px-4">Date</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
@@ -816,13 +1010,18 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
                           onChange={(e) => handleStatusUpdate(prop.id, e.target.value)}
                           className={`text-xs font-bold rounded-lg px-2.5 py-1 border transition-all cursor-pointer ${statusStyle.bg} ${statusStyle.text} ${statusStyle.border}`}
                         >
-                          <option value="New">New</option>
-                          <option value="Under Review">Under Review</option>
-                          <option value="Medical Scheduled">Medical Scheduled</option>
-                          <option value="Policy Issued">Policy Issued</option>
-                          <option value="Follow-up Needed">Follow-up Needed</option>
-                          <option value="Rejected">Rejected</option>
+                          {LIFE_STATUS_OPTIONS.map((st) => (
+                            <option key={st} value={st}>{st}</option>
+                          ))}
                         </select>
+                      </td>
+
+                      {/* Inline Editable Notes */}
+                      <td className="py-3.5 px-4 align-top">
+                        <InlineNotesCell
+                          note={prop.admin_notes || ""}
+                          onSave={(nextNote) => handleInlineNoteSave(prop.id, nextNote)}
+                        />
                       </td>
 
                       {/* Date */}
@@ -1103,7 +1302,7 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
             </div>
 
             {/* Footer */}
-            <div className="flex items-center justify-between pt-4 border-t border-gray-100">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-gray-100">
               <button
                 type="button"
                 onClick={() => setProposalToDelete(selectedProposal)}
@@ -1111,13 +1310,23 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
               >
                 Delete Proposal
               </button>
-              <button
-                type="button"
-                onClick={() => setIsDetailModalOpen(false)}
-                className="px-6 py-2.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold hover:bg-gray-200"
-              >
-                Close
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleExportSingleExcel(selectedProposal)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>Export to Excel</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsDetailModalOpen(false)}
+                  className="px-6 py-2.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold hover:bg-gray-200"
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </div>
         </div>

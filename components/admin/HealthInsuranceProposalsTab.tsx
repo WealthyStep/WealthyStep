@@ -39,6 +39,9 @@ import {
   INITIAL_DATE_FILTER,
   matchesDateFilter,
 } from "./DateFilterControls";
+import { exportRecordToExcel } from "@/lib/admin-excel-export";
+import { StatusMultiSelectFilter } from "./StatusMultiSelectFilter";
+import { InlineNotesCell } from "./InlineNotesCell";
 
 export interface HealthProposalRecord {
   id: string;
@@ -102,6 +105,7 @@ const STATUS_OPTIONS = [
   "ALL",
   "New",
   "Contacted",
+  "In Progress",
   "In Review",
   "Quotation Sent",
   "On Hold",
@@ -114,6 +118,7 @@ const STATUS_OPTIONS = [
 const STATUS_COLOR_MAP: Record<string, { bg: string; text: string; border: string }> = {
   New: { bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-200" },
   Contacted: { bg: "bg-sky-50", text: "text-sky-700", border: "border-sky-200" },
+  "In Progress": { bg: "bg-indigo-50", text: "text-indigo-700", border: "border-indigo-200" },
   "In Review": { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
   "Quotation Sent": { bg: "bg-purple-50", text: "text-purple-700", border: "border-purple-200" },
   "On Hold": { bg: "bg-orange-50", text: "text-orange-700", border: "border-orange-200" },
@@ -151,13 +156,18 @@ export function HealthInsuranceProposalsTab({
 
   // Filter States
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [statusFilters, setStatusFilters] = useState<string[]>([]);
   const [policyTypeFilter, setPolicyTypeFilter] = useState("ALL");
   const [dateFilter, setDateFilter] = useState<DateFilterValue>(INITIAL_DATE_FILTER);
 
   const filteredProposals = useMemo(
-    () => proposals.filter((p) => matchesDateFilter(p.created_at, dateFilter)),
-    [proposals, dateFilter]
+    () =>
+      proposals.filter(
+        (p) =>
+          (statusFilters.length === 0 || statusFilters.includes(p.status)) &&
+          matchesDateFilter(p.created_at, dateFilter)
+      ),
+    [proposals, statusFilters, dateFilter]
   );
 
   // Modals
@@ -265,7 +275,6 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
     try {
       const url = new URL("/api/admin/insurance-proposals/", window.location.origin);
       if (searchQuery) url.searchParams.set("q", searchQuery);
-      if (statusFilter !== "ALL") url.searchParams.set("status", statusFilter);
       if (policyTypeFilter !== "ALL") url.searchParams.set("policyType", policyTypeFilter);
 
       const authHeaders: Record<string, string> = {};
@@ -293,7 +302,7 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
     } finally {
       if (!isSilent) setIsLoading(false);
     }
-  }, [authToken, searchQuery, statusFilter, policyTypeFilter, handleSessionExpired, showFeedback, onTotalCountChange]);
+  }, [authToken, searchQuery, policyTypeFilter, handleSessionExpired, showFeedback, onTotalCountChange]);
 
   useEffect(() => {
     fetchProposals();
@@ -393,6 +402,44 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
       fetchProposals();
     } catch (err: any) {
       showFeedback("error", err.message || "Failed to update status");
+    }
+  };
+
+  // Inline Note CRUD (Add / Edit / Delete directly in table row)
+  const handleInlineNoteSave = async (proposalId: string, nextNote: string) => {
+    if (!authToken) return;
+    try {
+      const authHeaders: Record<string, string> = { "Content-Type": "application/json" };
+      if (authToken && authToken !== "cookie-authenticated") {
+        authHeaders["Authorization"] = `Bearer ${authToken}`;
+      }
+      const res = await fetch(`/api/admin/insurance-proposals/${proposalId}/`, {
+        method: "PATCH",
+        headers: authHeaders,
+        credentials: "include",
+        body: JSON.stringify({ notes: nextNote }),
+      });
+
+      if (res.status === 401) {
+        handleSessionExpired();
+        return;
+      }
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to update note");
+      }
+
+      setProposals((prev) =>
+        prev.map((p) => (p.id === proposalId ? { ...p, notes: nextNote } : p))
+      );
+      if (viewingProposal?.id === proposalId) {
+        setViewingProposal((prev) => (prev ? { ...prev, notes: nextNote } : null));
+      }
+      showFeedback("success", nextNote ? "Note saved" : "Note deleted");
+    } catch (err: any) {
+      showFeedback("error", err.message || "Failed to save note");
+      throw err;
     }
   };
 
@@ -503,6 +550,124 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
     showFeedback("success", "Exported proposals to CSV successfully");
   };
 
+  const handleExportSingleExcel = async (item: HealthProposalRecord) => {
+    try {
+      await exportRecordToExcel({
+        fileNamePrefix: "Health_Insurance",
+        clientName: item.proposer_name,
+        reportTitle: "Health Insurance Proposal",
+        rawRecord: item as unknown as Record<string, unknown>,
+        coveredKeys: ["members", "followup_notes"],
+        sections: [
+          {
+            title: "1. Proposer & KYC Details",
+            fields: [
+              { label: "Proposal ID", value: item.id },
+              { label: "Proposer Name", value: item.proposer_name },
+              { label: "PAN Number", value: item.proposer_pan },
+              { label: "Aadhaar Number", value: item.proposer_aadhar },
+              { label: "Date of Birth", value: item.proposer_dob },
+              { label: "Mobile", value: item.proposer_mobile },
+              { label: "Email", value: item.proposer_email },
+              { label: "Proposer Address", value: item.proposer_address },
+              { label: "Current Residential Address", value: item.current_address },
+              { label: "Employment Status", value: item.employment_status },
+              { label: "Company Name", value: item.company_name },
+              { label: "Employment ID", value: item.employment_id },
+              { label: "Corporate Email", value: item.corporate_email },
+            ],
+          },
+          {
+            title: "2. Policy & Family Configuration",
+            fields: [
+              { label: "Policy Type", value: item.policy_type },
+              { label: "Adults Count", value: item.adults_count },
+              { label: "Kids Count", value: item.kids_count },
+              { label: "Insured Email", value: item.insured_email },
+              { label: "Insured Mobile", value: item.insured_mobile },
+            ],
+          },
+          {
+            title: "3. Medical & Lifestyle Disclosures",
+            fields: [
+              { label: "Pre-Existing Illness", value: item.has_pre_existing_illness },
+              { label: "Pre-Existing Illness Details", value: item.pre_existing_details },
+              { label: "Tobacco / Smoking / Alcohol Habits", value: item.has_tobacco_alcohol_habits },
+              { label: "Habits Details", value: item.habits_details },
+            ],
+          },
+          {
+            title: "4. Nominee & Bank Account Details",
+            fields: [
+              { label: "Nominee Name", value: item.nominee_name },
+              { label: "Nominee DOB", value: item.nominee_dob },
+              { label: "Nominee Relation", value: item.nominee_relation },
+              { label: "Nominee Mobile", value: item.nominee_mobile },
+              { label: "Nominee Email", value: item.nominee_email },
+              { label: "Nominee Address", value: item.nominee_address },
+              { label: "Bank Name", value: item.nominee_bank_name },
+              { label: "Account Holder Name", value: item.nominee_bank_account_name },
+              { label: "Account Number", value: item.nominee_bank_account_number },
+              { label: "IFSC Code", value: item.nominee_bank_ifsc },
+              { label: "Account Type", value: item.nominee_bank_account_type },
+            ],
+          },
+          {
+            title: "5. Status & Metadata",
+            fields: [
+              { label: "Status", value: item.status },
+              { label: "Priority", value: item.priority },
+              { label: "Notes", value: item.notes },
+              { label: "Source", value: item.source },
+              { label: "IP Address", value: item.ip_address },
+              { label: "Submitted At", value: new Date(item.created_at).toLocaleString("en-IN") },
+              { label: "Last Updated", value: new Date(item.updated_at).toLocaleString("en-IN") },
+            ],
+          },
+        ],
+        extraSheets: [
+          {
+            sheetName: "Insured Members",
+            headers: [
+              "Role",
+              "Relation",
+              "Full Name",
+              "Gender",
+              "DOB",
+              "Height",
+              "Weight",
+              "Pre-Existing Conditions",
+            ],
+            rows: (item.members || []).map((m) => [
+              m.role,
+              m.relation,
+              m.fullName,
+              m.gender,
+              m.dob,
+              m.height,
+              m.weight,
+              m.preExistingConditions,
+            ]),
+          },
+          {
+            sheetName: "Follow-Up Notes",
+            headers: ["Timestamp", "Author", "Status", "Note"],
+            rows: (item.followup_notes || []).map((n) => [
+              n.timestamp,
+              n.author,
+              n.status,
+              n.note,
+            ]),
+          },
+        ],
+      });
+      showFeedback("success", `Exported ${item.proposer_name}'s details to Excel.`);
+    } catch (err) {
+      console.error("Health Excel export error:", err);
+      showFeedback("error", "Failed to export Excel sheet.");
+    }
+  };
+
   // Import JSON / Bulk
   const handleImportJson = async () => {
     if (!importJsonText.trim() || !authToken) return;
@@ -582,15 +747,11 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
             Live Sync
           </span>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-gray-200 text-xs bg-white text-gray-700 font-semibold"
-          >
-            {STATUS_OPTIONS.map((opt) => (
-              <option key={opt} value={opt}>Status: {opt}</option>
-            ))}
-          </select>
+          <StatusMultiSelectFilter
+            options={STATUS_OPTIONS.filter((opt) => opt !== "ALL")}
+            selected={statusFilters}
+            onChange={setStatusFilters}
+          />
 
           <select
             value={policyTypeFilter}
@@ -656,20 +817,21 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
                 <th className="py-3 px-4">Medical Alert</th>
                 <th className="py-3 px-4">Nominee</th>
                 <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4">Notes</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-8 text-gray-400">
+                  <td colSpan={8} className="text-center py-8 text-gray-400">
                     <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-[#84BD3C]" />
                     <span>Loading insurance proposals...</span>
                   </td>
                 </tr>
               ) : filteredProposals.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-10 text-gray-400">
+                  <td colSpan={8} className="text-center py-10 text-gray-400">
                     No proposals match the selected filters.
                   </td>
                 </tr>
@@ -748,6 +910,14 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
                         </select>
                       </td>
 
+                      {/* Inline Editable Notes */}
+                      <td className="py-3.5 px-4 align-top">
+                        <InlineNotesCell
+                          note={item.notes || ""}
+                          onSave={(nextNote) => handleInlineNoteSave(item.id, nextNote)}
+                        />
+                      </td>
+
                       {/* Actions */}
                       <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center gap-1.5">
@@ -816,13 +986,23 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
                   {viewingProposal.proposer_name}
                 </h2>
               </div>
-              <button
-                type="button"
-                onClick={() => setViewingProposal(null)}
-                className="p-2 rounded-xl text-gray-400 hover:text-gray-600 hover:bg-gray-100 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleExportSingleExcel(viewingProposal)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>Export to Excel</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewingProposal(null)}
+                  className="p-2 rounded-xl text-gray-400 hover:text-gray-600 hover:bg-gray-100 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             {/* Quick Contact Bar */}

@@ -8,6 +8,9 @@ export const dynamic = "force-dynamic";
 const LIFE_STATUS_TO_DB: Record<string, string> = {
   New: "new",
   new: "new",
+  "In Progress": "in_progress",
+  in_progress: "in_progress",
+  "in progress": "in_progress",
   "Under Review": "under_review",
   under_review: "under_review",
   "Medical Scheduled": "medical_pending",
@@ -23,6 +26,8 @@ const LIFE_STATUS_TO_DB: Record<string, string> = {
 
 const LIFE_STATUS_FROM_DB: Record<string, string> = {
   new: "New",
+  in_progress: "In Progress",
+  "in progress": "In Progress",
   under_review: "Under Review",
   medical_pending: "Medical Scheduled",
   policy_issued: "Policy Issued",

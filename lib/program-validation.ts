@@ -19,6 +19,7 @@ export type InterestOption = (typeof INTEREST_OPTIONS)[number];
 export const STATUS_OPTIONS = [
   "New",
   "Contacted",
+  "In Progress",
   "Interested",
   "Not Interested",
   "Call Evening",

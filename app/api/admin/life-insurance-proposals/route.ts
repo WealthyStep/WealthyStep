@@ -163,12 +163,16 @@ export async function GET(request: Request) {
       status:
         p.status === "new"
           ? "New"
+          : p.status === "in_progress" || p.status === "in progress"
+          ? "In Progress"
           : p.status === "under_review"
           ? "Under Review"
           : p.status === "medical_pending"
           ? "Medical Scheduled"
           : p.status === "policy_issued"
           ? "Policy Issued"
+          : p.status === "follow_up_needed" || p.status === "follow-up needed"
+          ? "Follow-up Needed"
           : p.status === "rejected"
           ? "Rejected"
           : p.status || "New",

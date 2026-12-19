@@ -41,6 +41,9 @@ import {
   INITIAL_DATE_FILTER,
   matchesDateFilter,
 } from "./DateFilterControls";
+import { exportRecordToExcel } from "@/lib/admin-excel-export";
+import { StatusMultiSelectFilter } from "./StatusMultiSelectFilter";
+import { InlineNotesCell } from "./InlineNotesCell";
 
 export interface BseStarAccountRecord {
   id: string;
@@ -100,8 +103,19 @@ interface BseStarAccountsTabProps {
   onTotalCountChange?: (count: number) => void;
 }
 
+const BSE_STATUS_OPTIONS = [
+  "New",
+  "In Progress",
+  "Under Review",
+  "KYC Pending",
+  "Account Created",
+  "Follow-up Needed",
+  "Rejected",
+] as const;
+
 const STATUS_COLORS: Record<string, { bg: string; text: string; border: string }> = {
   New: { bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-200" },
+  "In Progress": { bg: "bg-indigo-50", text: "text-indigo-700", border: "border-indigo-200" },
   "Under Review": { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
   "KYC Pending": { bg: "bg-purple-50", text: "text-purple-700", border: "border-purple-200" },
   "Account Created": { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" },
@@ -118,13 +132,18 @@ export function BseStarAccountsTab({
   const [accounts, setAccounts] = useState<BseStarAccountRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [statusFilters, setStatusFilters] = useState<string[]>([]);
   const [kycFilter, setKycFilter] = useState("ALL");
   const [dateFilter, setDateFilter] = useState<DateFilterValue>(INITIAL_DATE_FILTER);
 
   const filteredAccounts = useMemo(
-    () => accounts.filter((a) => matchesDateFilter(a.created_at, dateFilter)),
-    [accounts, dateFilter]
+    () =>
+      accounts.filter(
+        (a) =>
+          (statusFilters.length === 0 || statusFilters.includes(a.status)) &&
+          matchesDateFilter(a.created_at, dateFilter)
+      ),
+    [accounts, statusFilters, dateFilter]
   );
 
   // Detail Modal
@@ -155,7 +174,6 @@ export function BseStarAccountsTab({
     try {
       const params = new URLSearchParams();
       if (searchQuery) params.set("q", searchQuery);
-      if (statusFilter !== "ALL") params.set("status", statusFilter);
       if (kycFilter !== "ALL") params.set("isKycDone", kycFilter);
 
       const authHeaders: Record<string, string> = {};
@@ -190,7 +208,7 @@ export function BseStarAccountsTab({
     } finally {
       if (!isSilent) setIsLoading(false);
     }
-  }, [authToken, searchQuery, statusFilter, kycFilter, handleSessionExpired, showFeedback, onTotalCountChange]);
+  }, [authToken, searchQuery, kycFilter, handleSessionExpired, showFeedback, onTotalCountChange]);
 
   const handleDownloadAttachment = async (file: BseStarFileMeta) => {
     try {
@@ -313,6 +331,44 @@ export function BseStarAccountsTab({
       }
     } catch (e) {
       showFeedback("error", "Error updating status");
+    }
+  };
+
+  // Inline Note CRUD (Add / Edit / Delete directly in table row)
+  const handleInlineNoteSave = async (id: string, nextNote: string) => {
+    if (!authToken) return;
+    try {
+      const authHeaders: Record<string, string> = { "Content-Type": "application/json" };
+      if (authToken && authToken !== "cookie-authenticated") {
+        authHeaders["Authorization"] = `Bearer ${authToken}`;
+      }
+      const res = await fetch(`/api/admin/bse-star-accounts/${id}/`, {
+        method: "PATCH",
+        headers: authHeaders,
+        credentials: "include",
+        body: JSON.stringify({ admin_notes: nextNote }),
+      });
+
+      if (res.status === 401) {
+        handleSessionExpired();
+        return;
+      }
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to update note");
+      }
+
+      setAccounts((prev) =>
+        prev.map((a) => (a.id === id ? { ...a, admin_notes: nextNote } : a))
+      );
+      if (selectedAccount?.id === id) {
+        setSelectedAccount((prev) => (prev ? { ...prev, admin_notes: nextNote } : null));
+      }
+      showFeedback("success", nextNote ? "Note saved" : "Note deleted");
+    } catch (err: any) {
+      showFeedback("error", err.message || "Failed to save note");
+      throw err;
     }
   };
 
@@ -475,6 +531,133 @@ export function BseStarAccountsTab({
     document.body.appendChild(dlAnchor);
     dlAnchor.click();
     dlAnchor.remove();
+  };
+
+  const handleExportSingleExcel = async (acc: BseStarAccountRecord) => {
+    try {
+      const fileRows: Array<Array<unknown>> = [];
+      const addFiles = (category: string, files?: BseStarFileMeta[]) => {
+        (files || []).forEach((f) => {
+          fileRows.push([
+            category,
+            f.fileName,
+            f.fileType,
+            f.fileSize ? `${(f.fileSize / 1024).toFixed(1)} KB` : "—",
+            f.fileUrl || f.fileKey || "Embedded",
+          ]);
+        });
+      };
+      addFiles("Aadhaar", acc.aadhar_files);
+      addFiles("PAN", acc.pan_files);
+      addFiles("Bank Proof", acc.bank_files);
+
+      await exportRecordToExcel({
+        fileNamePrefix: "Mutual_Funds",
+        clientName: acc.full_name,
+        reportTitle: "Mutual Funds / BSE Star Account Application",
+        rawRecord: acc as unknown as Record<string, unknown>,
+        coveredKeys: ["aadhar_files", "pan_files", "bank_files", "nominees", "followup_notes"],
+        sections: [
+          {
+            title: "1. Personal Information",
+            fields: [
+              { label: "Application ID", value: acc.id },
+              { label: "Full Name", value: acc.full_name },
+              { label: "Mobile", value: acc.mobile },
+              { label: "Email", value: acc.email },
+              { label: "Date of Birth", value: acc.dob },
+              { label: "Place of Birth", value: acc.place_of_birth },
+              { label: "Occupation", value: acc.occupation },
+              { label: "Marital Status", value: acc.marital_status },
+              { label: "Marriage Date", value: acc.marriage_date },
+              { label: "Blood Group", value: acc.blood_group },
+              { label: "Present Address", value: acc.present_address },
+              { label: "Permanent Address", value: acc.permanent_address },
+            ],
+          },
+          {
+            title: "2. KYC & Identification",
+            fields: [
+              { label: "KYC Completed", value: acc.is_kyc_done },
+              { label: "PAN Number", value: acc.pan_number },
+              { label: "Aadhaar Number", value: acc.aadhar_number },
+            ],
+          },
+          {
+            title: "3. Bank Account Details",
+            fields: [
+              { label: "Account Holder Name", value: acc.account_holder_name },
+              { label: "Bank Name", value: acc.bank_name },
+              { label: "Branch", value: acc.bank_branch },
+              { label: "Bank Address", value: acc.bank_address },
+              { label: "Account Number", value: acc.account_number },
+              { label: "Account Type", value: acc.account_type },
+              { label: "IFSC Code", value: acc.ifsc_code },
+              { label: "MICR Code", value: acc.micr_code },
+              { label: "Bank City", value: acc.bank_city },
+              { label: "PIN Code", value: acc.pin_code },
+            ],
+          },
+          {
+            title: "4. Nominees Summary & Notes",
+            fields: [
+              { label: "Nominees Count", value: acc.nominees_count },
+              { label: "Client Note", value: acc.client_note },
+              { label: "Status", value: acc.status },
+              { label: "Priority", value: acc.priority },
+              { label: "Admin Notes", value: acc.admin_notes },
+              { label: "Source", value: acc.source },
+              { label: "IP Address", value: acc.ip_address },
+              { label: "Submitted At", value: new Date(acc.created_at).toLocaleString("en-IN") },
+              { label: "Last Updated", value: new Date(acc.updated_at).toLocaleString("en-IN") },
+            ],
+          },
+        ],
+        extraSheets: [
+          {
+            sheetName: "Nominees",
+            headers: [
+              "Nominee Name",
+              "Relation",
+              "DOB",
+              "Allocation %",
+              "Aadhaar Last 4",
+              "Mobile",
+              "Mobile Belongs To",
+              "Email",
+              "Email Belongs To",
+              "Address",
+            ],
+            rows: (acc.nominees || []).map((n) => [
+              n.name,
+              n.relation,
+              n.dob,
+              n.percentage ?? 100,
+              n.aadharLast4,
+              n.mobile,
+              n.mobileBelongsTo,
+              n.email,
+              n.emailBelongsTo,
+              n.address,
+            ]),
+          },
+          {
+            sheetName: "Uploaded Documents",
+            headers: ["Category", "File Name", "MIME Type", "Size", "File URL / Key"],
+            rows: fileRows,
+          },
+          {
+            sheetName: "Follow-Up Notes",
+            headers: ["Timestamp", "Author", "Note"],
+            rows: (acc.followup_notes || []).map((n) => [n.createdAt, n.author, n.text]),
+          },
+        ],
+      });
+      showFeedback("success", `Exported ${acc.full_name}'s details to Excel.`);
+    } catch (err) {
+      console.error("Mutual Funds Excel export error:", err);
+      showFeedback("error", "Failed to export Excel sheet.");
+    }
   };
 
   // Import JSON / Records
@@ -653,20 +836,12 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
           />
         </div>
 
-        {/* Status Filter */}
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="h-10 px-3 rounded-xl border border-gray-200 text-xs bg-white focus:outline-none focus:border-[#180D45]"
-        >
-          <option value="ALL">All Application Statuses</option>
-          <option value="New">New</option>
-          <option value="Under Review">Under Review</option>
-          <option value="KYC Pending">KYC Pending</option>
-          <option value="Account Created">Account Created</option>
-          <option value="Follow-up Needed">Follow-up Needed</option>
-          <option value="Rejected">Rejected</option>
-        </select>
+        {/* Multi-Select Status Filter */}
+        <StatusMultiSelectFilter
+          options={BSE_STATUS_OPTIONS}
+          selected={statusFilters}
+          onChange={setStatusFilters}
+        />
 
         {/* KYC Status Filter */}
         <select
@@ -706,6 +881,7 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
                   <th className="py-3 px-4">Bank &amp; Account</th>
                   <th className="py-3 px-4">Nominees</th>
                   <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4">Notes</th>
                   <th className="py-3 px-4">Date</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
@@ -770,13 +946,18 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
                           onChange={(e) => handleStatusUpdate(acc.id, e.target.value)}
                           className={`text-xs font-bold rounded-lg px-2.5 py-1 border transition-all cursor-pointer ${statusStyle.bg} ${statusStyle.text} ${statusStyle.border}`}
                         >
-                          <option value="New">New</option>
-                          <option value="Under Review">Under Review</option>
-                          <option value="KYC Pending">KYC Pending</option>
-                          <option value="Account Created">Account Created</option>
-                          <option value="Follow-up Needed">Follow-up Needed</option>
-                          <option value="Rejected">Rejected</option>
+                          {BSE_STATUS_OPTIONS.map((st) => (
+                            <option key={st} value={st}>{st}</option>
+                          ))}
                         </select>
+                      </td>
+
+                      {/* Inline Editable Notes */}
+                      <td className="py-3.5 px-4 align-top">
+                        <InlineNotesCell
+                          note={acc.admin_notes || ""}
+                          onSave={(nextNote) => handleInlineNoteSave(acc.id, nextNote)}
+                        />
                       </td>
 
                       {/* Date */}
@@ -1035,7 +1216,7 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
             </div>
 
             {/* Footer */}
-            <div className="flex items-center justify-between pt-4 border-t border-gray-100">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-gray-100">
               <button
                 type="button"
                 onClick={() => setAccountToDelete(selectedAccount)}
@@ -1043,13 +1224,23 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
               >
                 Delete Application
               </button>
-              <button
-                type="button"
-                onClick={() => setIsDetailModalOpen(false)}
-                className="px-6 py-2.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold hover:bg-gray-200"
-              >
-                Close
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleExportSingleExcel(selectedAccount)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>Export to Excel</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsDetailModalOpen(false)}
+                  className="px-6 py-2.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold hover:bg-gray-200"
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </div>
         </div>

@@ -51,6 +51,9 @@ import {
   INITIAL_DATE_FILTER,
   matchesDateFilter,
 } from "./DateFilterControls";
+import { exportRecordToExcel } from "@/lib/admin-excel-export";
+import { StatusMultiSelectFilter } from "./StatusMultiSelectFilter";
+import { InlineNotesCell } from "./InlineNotesCell";
 
 export interface ProgramParticipant {
   id: string;
@@ -93,6 +96,7 @@ const QUICK_NOTE_PRESETS = [
 const STATUS_COLOR_MAP: Record<string, { bg: string; text: string; border: string }> = {
   New: { bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-200" },
   Contacted: { bg: "bg-sky-50", text: "text-sky-700", border: "border-sky-200" },
+  "In Progress": { bg: "bg-indigo-50", text: "text-indigo-700", border: "border-indigo-200" },
   Interested: { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" },
   "Not Interested": { bg: "bg-gray-100", text: "text-gray-600", border: "border-gray-300" },
   "Call Evening": { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
@@ -161,14 +165,19 @@ export function ProgramFeedbackTab({
 
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [statusFilters, setStatusFilters] = useState<string[]>([]);
   const [occupationFilter, setOccupationFilter] = useState("ALL");
   const [interestFilter, setInterestFilter] = useState("ALL");
   const [dateFilter, setDateFilter] = useState<DateFilterValue>(INITIAL_DATE_FILTER);
 
   const filteredParticipants = useMemo(
-    () => participants.filter((p) => matchesDateFilter(p.created_at, dateFilter)),
-    [participants, dateFilter]
+    () =>
+      participants.filter(
+        (p) =>
+          (statusFilters.length === 0 || statusFilters.includes(p.status)) &&
+          matchesDateFilter(p.created_at, dateFilter)
+      ),
+    [participants, statusFilters, dateFilter]
   );
 
   // QR Code State
@@ -293,7 +302,6 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
     try {
       const params = new URLSearchParams();
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
-      if (statusFilter !== "ALL") params.set("status", statusFilter);
       if (occupationFilter !== "ALL") params.set("occupation", occupationFilter);
       if (interestFilter !== "ALL") params.set("interest", interestFilter);
 
@@ -324,7 +332,7 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
     } finally {
       if (!silent) setIsLoading(false);
     }
-  }, [authToken, searchQuery, statusFilter, occupationFilter, interestFilter]);
+  }, [authToken, searchQuery, occupationFilter, interestFilter]);
 
   useEffect(() => {
     fetchParticipants();
@@ -469,6 +477,42 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
       showFeedback("success", `Status changed to "${newStatus}".`);
     } catch (err: any) {
       showFeedback("error", err.message || "Failed to update status.");
+    }
+  };
+
+  // Inline Note CRUD (Add / Edit / Delete directly in table row)
+  const handleInlineNoteSave = async (id: string, nextNote: string) => {
+    if (!authToken) return;
+    try {
+      const authHeaders: Record<string, string> = { "Content-Type": "application/json" };
+      if (authToken && authToken !== "cookie-authenticated") {
+        authHeaders["Authorization"] = `Bearer ${authToken}`;
+      }
+      const res = await fetch(`/api/admin/program-participants/${id}/`, {
+        method: "PATCH",
+        headers: authHeaders,
+        credentials: "include",
+        body: JSON.stringify({ notes: nextNote }),
+      });
+
+      if (res.status === 401) {
+        handleSessionExpired();
+        return;
+      }
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to update note.");
+
+      setParticipants((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, notes: nextNote } : item))
+      );
+      if (viewingParticipant?.id === id) {
+        setViewingParticipant((prev) => (prev ? { ...prev, notes: nextNote } : null));
+      }
+      showFeedback("success", nextNote ? "Note saved." : "Note deleted.");
+    } catch (err: any) {
+      showFeedback("error", err.message || "Failed to save note.");
+      throw err;
     }
   };
 
@@ -658,6 +702,54 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
     document.body.removeChild(link);
 
     showFeedback("success", `Exported ${filteredParticipants.length} participant records to CSV.`);
+  };
+
+  const handleExportSingleExcel = async (p: ProgramParticipant) => {
+    try {
+      await exportRecordToExcel({
+        fileNamePrefix: "Participant",
+        clientName: p.name,
+        reportTitle: "Awareness Program Participant Details",
+        rawRecord: p as unknown as Record<string, unknown>,
+        sections: [
+          {
+            title: "1. Participant Profile",
+            fields: [
+              { label: "Participant ID", value: p.id },
+              { label: "Full Name", value: p.name },
+              { label: "Mobile Number", value: p.mobile },
+              { label: "Email Address", value: p.email },
+              { label: "Age", value: p.age },
+              { label: "Occupation", value: p.occupation },
+              { label: "Interested Areas", value: (p.interested_in || []).join(", ") },
+            ],
+          },
+          {
+            title: "2. CRM Status & Notes",
+            fields: [
+              { label: "Status", value: p.status },
+              { label: "Team Notes", value: p.notes },
+            ],
+          },
+          {
+            title: "3. Consent & Audit Metadata",
+            fields: [
+              { label: "Consent Given", value: p.consent_given },
+              { label: "Consent Text", value: p.consent_text },
+              { label: "Source", value: p.source },
+              { label: "IP Address", value: p.ip_address },
+              { label: "User Agent", value: p.user_agent },
+              { label: "Submitted At", value: new Date(p.created_at).toLocaleString("en-IN") },
+              { label: "Last Updated", value: new Date(p.updated_at).toLocaleString("en-IN") },
+            ],
+          },
+        ],
+      });
+      showFeedback("success", `Exported ${p.name}'s details to Excel.`);
+    } catch (err) {
+      console.error("Participant Excel export error:", err);
+      showFeedback("error", "Failed to export Excel sheet.");
+    }
   };
 
   const getInitials = (name: string) => {
@@ -881,19 +973,12 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-gray-100 text-xs">
           <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mr-1">Filters:</span>
 
-          {/* Status Filter */}
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-2.5 py-1 rounded-lg bg-[#FAFBF7] border border-gray-200 text-xs font-bold text-gray-700 focus:outline-none focus:ring-1 focus:ring-[#84BD3C] cursor-pointer"
-          >
-            <option value="ALL">All Statuses</option>
-            {STATUS_OPTIONS.map((st) => (
-              <option key={st} value={st}>
-                {st}
-              </option>
-            ))}
-          </select>
+          {/* Multi-Select Status Filter */}
+          <StatusMultiSelectFilter
+            options={STATUS_OPTIONS}
+            selected={statusFilters}
+            onChange={setStatusFilters}
+          />
 
           {/* Occupation Filter */}
           <select
@@ -926,14 +1011,14 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
           {/* Date Filter */}
           <DateFilterControls value={dateFilter} onChange={setDateFilter} />
 
-          {(statusFilter !== "ALL" ||
+          {(statusFilters.length > 0 ||
             occupationFilter !== "ALL" ||
             interestFilter !== "ALL" ||
             dateFilter.preset !== "all" ||
             searchQuery) && (
             <button
               onClick={() => {
-                setStatusFilter("ALL");
+                setStatusFilters([]);
                 setOccupationFilter("ALL");
                 setInterestFilter("ALL");
                 setDateFilter(INITIAL_DATE_FILTER);
@@ -961,7 +1046,7 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
             </div>
             <h4 className="text-sm font-bold text-[#180D45]">No Participants Found</h4>
             <p className="text-xs text-gray-500">
-              {searchQuery || statusFilter !== "ALL" || dateFilter.preset !== "all"
+              {searchQuery || statusFilters.length > 0 || dateFilter.preset !== "all"
                 ? "No participant records matched your filter criteria."
                 : "No submissions recorded yet. Share the QR code in your seminar to start collecting participant details!"}
             </p>
@@ -1080,22 +1165,12 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
                         </select>
                       </td>
 
-                      {/* Notes Section with Direct Modal Trigger */}
-                      <td className="py-3.5 px-4 max-w-[220px]">
-                        <button
-                          onClick={() => handleOpenNotes(p)}
-                          className="w-full text-left group p-1.5 rounded-xl hover:bg-gray-100 transition-colors cursor-pointer"
-                        >
-                          {p.notes ? (
-                            <p className="text-[11px] text-gray-700 font-medium line-clamp-2 leading-relaxed group-hover:text-[#180D45]">
-                              {p.notes}
-                            </p>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-[11px] text-gray-400 group-hover:text-[#3C6415] font-semibold italic">
-                              <Plus className="w-3 h-3" /> Add note...
-                            </span>
-                          )}
-                        </button>
+                      {/* Inline Editable Team Notes */}
+                      <td className="py-3.5 px-4 align-top">
+                        <InlineNotesCell
+                          note={p.notes || ""}
+                          onSave={(nextNote) => handleInlineNoteSave(p.id, nextNote)}
+                        />
                       </td>
 
                       {/* Actions */}
@@ -1425,16 +1500,27 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-3 border-t border-gray-100">
-              <a
-                href={buildParticipantWhatsAppUrl(viewingParticipant.name, viewingParticipant.mobile)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs"
-              >
-                <MessageCircle className="w-3.5 h-3.5" />
-                <span>Message on WhatsApp</span>
-              </a>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-gray-100">
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={buildParticipantWhatsAppUrl(viewingParticipant.name, viewingParticipant.mobile)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>Message on WhatsApp</span>
+                </a>
+
+                <button
+                  type="button"
+                  onClick={() => handleExportSingleExcel(viewingParticipant)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#180D45] hover:bg-[#25156B] text-white font-bold text-xs shadow-xs cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-[#84BD3C]" />
+                  <span>Export to Excel</span>
+                </button>
+              </div>
 
               <button
                 onClick={() => setViewingParticipant(null)}
