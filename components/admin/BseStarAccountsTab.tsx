@@ -41,7 +41,7 @@ import {
   INITIAL_DATE_FILTER,
   matchesDateFilter,
 } from "./DateFilterControls";
-import { exportRecordToExcel } from "@/lib/admin-excel-export";
+import { exportRecordToExcel, exportListToExcel } from "@/lib/admin-excel-export";
 import { StatusMultiSelectFilter } from "./StatusMultiSelectFilter";
 import { InlineNotesCell } from "./InlineNotesCell";
 
@@ -485,36 +485,34 @@ export function BseStarAccountsTab({
 
     const rows = filteredAccounts.map((a) => [
       a.id,
-      `"${a.full_name}"`,
-      `"${a.mobile}"`,
-      `"${a.email}"`,
-      `"${a.dob}"`,
-      `"${a.place_of_birth}"`,
-      `"${a.occupation}"`,
-      `"${a.pan_number}"`,
-      `"${a.aadhar_number}"`,
-      `"${a.is_kyc_done}"`,
-      `"${a.bank_name}"`,
-      `"${a.bank_branch}"`,
-      `"${a.account_number}"`,
-      `"${a.account_type}"`,
-      `"${a.ifsc_code}"`,
+      a.full_name,
+      a.mobile,
+      a.email,
+      a.dob,
+      a.place_of_birth,
+      a.occupation,
+      a.pan_number,
+      a.aadhar_number,
+      a.is_kyc_done,
+      a.bank_name,
+      a.bank_branch,
+      a.account_number,
+      a.account_type,
+      a.ifsc_code,
       a.nominees_count,
-      `"${a.status}"`,
-      `"${new Date(a.created_at).toLocaleDateString("en-IN")}"`,
+      a.status,
+      a.admin_notes || "",
+      a.created_at ? new Date(a.created_at).toLocaleDateString("en-IN") : "",
     ]);
 
-    const csvContent =
-      "data:text/csv;charset=utf-8," +
-      [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
-
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `mutual-fund-accounts-${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    exportListToExcel({
+      fileNamePrefix: "Mutual_Fund_Accounts",
+      sheetName: "Mutual Funds",
+      headers: [...headers.slice(0, -1), "Notes", "Submission Date"],
+      rows,
+    })
+      .then(() => showFeedback("success", `Exported ${filteredAccounts.length} accounts to Excel`))
+      .catch(() => showFeedback("error", "Failed to export Excel"));
   };
 
   // Export JSON
@@ -801,8 +799,8 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
             onClick={handleExportCsv}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition-colors"
           >
-            <Download className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Export CSV</span>
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Export Excel</span>
           </button>
 
           <button

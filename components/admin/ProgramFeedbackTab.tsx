@@ -51,7 +51,7 @@ import {
   INITIAL_DATE_FILTER,
   matchesDateFilter,
 } from "./DateFilterControls";
-import { exportRecordToExcel } from "@/lib/admin-excel-export";
+import { exportRecordToExcel, exportListToExcel } from "@/lib/admin-excel-export";
 import { StatusMultiSelectFilter } from "./StatusMultiSelectFilter";
 import { InlineNotesCell } from "./InlineNotesCell";
 
@@ -677,30 +677,28 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
     ];
 
     const rows = filteredParticipants.map((p) => [
-      `"${p.id}"`,
-      `"${new Date(p.created_at).toLocaleString("en-IN")}"`,
-      `"${p.name.replace(/"/g, '""')}"`,
-      `"${p.email.replace(/"/g, '""')}"`,
-      `"${p.mobile}"`,
-      `"${p.age}"`,
-      `"${p.occupation}"`,
-      `"${(p.interested_in || []).join(", ").replace(/"/g, '""')}"`,
-      `"${p.status}"`,
-      `"${(p.notes || "").replace(/"/g, '""')}"`,
-      `"${(p.source || "").replace(/"/g, '""')}"`,
-      `"${p.ip_address || ""}"`,
+      p.id,
+      p.created_at ? new Date(p.created_at).toLocaleString("en-IN") : "",
+      p.name,
+      p.email,
+      p.mobile,
+      p.age,
+      p.occupation,
+      (p.interested_in || []).join(", "),
+      p.status,
+      p.notes || "",
+      p.source || "",
+      p.ip_address || "",
     ]);
 
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `WealthyStep_Awareness_Participants_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    showFeedback("success", `Exported ${filteredParticipants.length} participant records to CSV.`);
+    exportListToExcel({
+      fileNamePrefix: "Awareness_Participants",
+      sheetName: "Participants",
+      headers,
+      rows,
+    })
+      .then(() => showFeedback("success", `Exported ${filteredParticipants.length} participant records to Excel.`))
+      .catch(() => showFeedback("error", "Failed to export Excel."));
   };
 
   const handleExportSingleExcel = async (p: ProgramParticipant) => {
@@ -944,11 +942,11 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition-all cursor-pointer active:scale-95 shadow-2xs"
-              title="Download spreadsheet of all participant submissions"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold transition-all cursor-pointer active:scale-95 shadow-2xs"
+              title="Download Excel spreadsheet of all participant submissions"
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Export CSV</span>
+              <span>Export Excel</span>
             </button>
 
             <button

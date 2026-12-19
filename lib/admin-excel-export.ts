@@ -220,3 +220,66 @@ export async function exportRecordToExcel({
     isExportingExcel = false;
   }
 }
+
+export interface ExportListExcelOptions {
+  fileNamePrefix: string;
+  sheetName: string;
+  headers: string[];
+  rows: Array<Array<unknown>>;
+}
+
+/**
+ * Generates and downloads a formatted .xlsx Excel workbook for a list of filtered records.
+ */
+export async function exportListToExcel({
+  fileNamePrefix,
+  sheetName,
+  headers,
+  rows,
+}: ExportListExcelOptions): Promise<void> {
+  if (isExportingExcel) return;
+  isExportingExcel = true;
+  try {
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "Wealthy Step Admin";
+    workbook.created = new Date();
+
+    const sheet = workbook.addWorksheet(sheetName.slice(0, 31), {
+      views: [{ state: "frozen", ySplit: 1 }],
+    });
+
+    const headerRow = sheet.addRow(headers);
+    styleHeaderRow(headerRow);
+
+    for (const r of rows) {
+      const row = sheet.addRow(r.map((val) => formatCellValue(val)));
+      row.eachCell((cell) => {
+        cell.numFmt = "@";
+        cell.font = { size: 10 };
+        cell.alignment = { vertical: "top", horizontal: "left", wrapText: true };
+        cell.border = { bottom: { style: "thin", color: { argb: "FFE5E7EB" } } };
+      });
+    }
+
+    headers.forEach((h, idx) => {
+      const col = sheet.getColumn(idx + 1);
+      col.width = Math.max(16, Math.min(44, h.length + 10));
+    });
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const dateTag = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `${sanitizeFilePart(fileNamePrefix)}_${dateTag}.xlsx`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } finally {
+    isExportingExcel = false;
+  }
+}

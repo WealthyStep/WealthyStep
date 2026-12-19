@@ -39,7 +39,7 @@ import {
   INITIAL_DATE_FILTER,
   matchesDateFilter,
 } from "./DateFilterControls";
-import { exportRecordToExcel } from "@/lib/admin-excel-export";
+import { exportRecordToExcel, exportListToExcel } from "@/lib/admin-excel-export";
 import { StatusMultiSelectFilter } from "./StatusMultiSelectFilter";
 import { InlineNotesCell } from "./InlineNotesCell";
 
@@ -516,38 +516,42 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
     ];
 
     const rows = filteredProposals.map((p) => [
-      `"${p.id}"`,
-      `"${p.proposer_name.replace(/"/g, '""')}"`,
-      `"${p.proposer_pan}"`,
-      `"${p.proposer_aadhar || ""}"`,
-      `"${p.proposer_dob}"`,
-      `"${p.proposer_mobile}"`,
-      `"${p.proposer_email}"`,
-      `"${p.employment_status}"`,
-      `"${p.policy_type}"`,
+      p.id,
+      p.proposer_name,
+      p.proposer_pan,
+      p.proposer_aadhar || "",
+      p.proposer_dob,
+      p.proposer_mobile,
+      p.proposer_email,
+      p.employment_status,
+      p.policy_type,
       p.adults_count,
       p.kids_count,
       p.has_pre_existing_illness ? "Yes" : "No",
-      `"${(p.pre_existing_details || "").replace(/"/g, '""')}"`,
+      p.pre_existing_details || "",
       p.has_tobacco_alcohol_habits ? "Yes" : "No",
-      `"${p.nominee_name.replace(/"/g, '""')}"`,
-      `"${p.nominee_relation || ""}"`,
-      `"${p.nominee_bank_name}"`,
-      `"${p.nominee_bank_account_number}"`,
-      `"${p.nominee_bank_ifsc}"`,
-      `"${p.status}"`,
-      `"${p.created_at}"`,
+      p.nominee_name,
+      p.nominee_relation || "",
+      p.nominee_bank_name,
+      p.nominee_bank_account_number,
+      p.nominee_bank_ifsc,
+      p.status,
+      p.notes || "",
+      p.created_at ? new Date(p.created_at).toLocaleString("en-IN") : "",
     ]);
 
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `wealthystep_health_proposals_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    showFeedback("success", "Exported proposals to CSV successfully");
+    exportListToExcel({
+      fileNamePrefix: "Health_Insurance_Proposals",
+      sheetName: "Health Proposals",
+      headers: [
+        ...headers.slice(0, -1),
+        "Notes",
+        "Submission Date",
+      ],
+      rows,
+    })
+      .then(() => showFeedback("success", `Exported ${filteredProposals.length} proposals to Excel`))
+      .catch(() => showFeedback("error", "Failed to export Excel"));
   };
 
   const handleExportSingleExcel = async (item: HealthProposalRecord) => {
@@ -783,10 +787,10 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-bold text-gray-700 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-emerald-800 cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" />
-            <span>Export CSV</span>
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Export Excel</span>
           </button>
 
           <button

@@ -37,7 +37,7 @@ import {
   INITIAL_DATE_FILTER,
   matchesDateFilter,
 } from "./DateFilterControls";
-import { exportRecordToExcel } from "@/lib/admin-excel-export";
+import { exportRecordToExcel, exportListToExcel } from "@/lib/admin-excel-export";
 import { StatusMultiSelectFilter } from "./StatusMultiSelectFilter";
 import { InlineNotesCell } from "./InlineNotesCell";
 
@@ -511,35 +511,33 @@ export function LifeInsuranceProposalsTab({
 
     const rows = filteredProposals.map((p) => [
       p.id,
-      `"${p.full_name}"`,
-      `"${p.proposer_mobile}"`,
-      `"${p.proposer_email}"`,
-      `"${p.pan_number}"`,
-      `"${p.aadhar_number}"`,
-      `"${p.employment_type}"`,
-      `"${p.company_name}"`,
-      `"${p.designation}"`,
-      `"${p.annual_income}"`,
-      p.has_pre_existing_illness ? `"YES: ${p.pre_existing_details || ''}"` : '"NO"',
-      p.is_smoker ? '"YES"' : '"NO"',
-      p.is_drinker ? '"YES"' : '"NO"',
-      `"${p.nominee_name}"`,
-      `"${p.nominee_relation}"`,
-      `"${p.status}"`,
-      `"${new Date(p.created_at).toLocaleDateString("en-IN")}"`,
+      p.full_name,
+      p.proposer_mobile,
+      p.proposer_email,
+      p.pan_number,
+      p.aadhar_number,
+      p.employment_type,
+      p.company_name,
+      p.designation,
+      p.annual_income,
+      p.has_pre_existing_illness ? `YES: ${p.pre_existing_details || ""}` : "NO",
+      p.is_smoker ? "YES" : "NO",
+      p.is_drinker ? "YES" : "NO",
+      p.nominee_name,
+      p.nominee_relation,
+      p.status,
+      p.admin_notes || "",
+      p.created_at ? new Date(p.created_at).toLocaleDateString("en-IN") : "",
     ]);
 
-    const csvContent =
-      "data:text/csv;charset=utf-8," +
-      [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
-
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `life-insurance-proposals-${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    exportListToExcel({
+      fileNamePrefix: "Life_Insurance_Proposals",
+      sheetName: "Life Proposals",
+      headers: [...headers.slice(0, -1), "Notes", "Submission Date"],
+      rows,
+    })
+      .then(() => showFeedback("success", `Exported ${filteredProposals.length} proposals to Excel`))
+      .catch(() => showFeedback("error", "Failed to export Excel"));
   };
 
   // Export JSON
@@ -867,8 +865,8 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
             onClick={handleExportCsv}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition-colors"
           >
-            <Download className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Export CSV</span>
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Export Excel</span>
           </button>
 
           <button
