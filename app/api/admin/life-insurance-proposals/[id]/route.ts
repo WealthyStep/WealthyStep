@@ -5,6 +5,37 @@ import { recordAuditLog } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
+const LIFE_STATUS_TO_DB: Record<string, string> = {
+  New: "new",
+  new: "new",
+  "Under Review": "under_review",
+  under_review: "under_review",
+  "Medical Scheduled": "medical_pending",
+  medical_pending: "medical_pending",
+  "Policy Issued": "policy_issued",
+  policy_issued: "policy_issued",
+  "Follow-up Needed": "follow_up_needed",
+  follow_up_needed: "follow_up_needed",
+  "follow-up needed": "follow_up_needed",
+  Rejected: "rejected",
+  rejected: "rejected",
+};
+
+const LIFE_STATUS_FROM_DB: Record<string, string> = {
+  new: "New",
+  under_review: "Under Review",
+  medical_pending: "Medical Scheduled",
+  policy_issued: "Policy Issued",
+  follow_up_needed: "Follow-up Needed",
+  "follow-up needed": "Follow-up Needed",
+  rejected: "Rejected",
+};
+
+function normalizeLifeStatus(status?: string | null): string {
+  if (!status) return "New";
+  return LIFE_STATUS_FROM_DB[status] || status;
+}
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -23,22 +54,12 @@ export async function GET(
       .maybeSingle();
 
     if (proposal) {
-      const mapped = {
-        ...proposal,
-        status:
-          proposal.status === "new"
-            ? "New"
-            : proposal.status === "under_review"
-            ? "Under Review"
-            : proposal.status === "medical_pending"
-            ? "Medical Scheduled"
-            : proposal.status === "policy_issued"
-            ? "Policy Issued"
-            : proposal.status === "rejected"
-            ? "Rejected"
-            : proposal.status || "New",
-      };
-      return NextResponse.json({ proposal: mapped });
+      return NextResponse.json({
+        proposal: {
+          ...proposal,
+          status: normalizeLifeStatus(proposal.status),
+        },
+      });
     }
 
     // 2. Audit Log Fallback
@@ -156,19 +177,7 @@ export async function PATCH(
       };
 
       if (body.status !== undefined) {
-        const statusMap: Record<string, string> = {
-          "New": "new",
-          "new": "new",
-          "Under Review": "under_review",
-          "under_review": "under_review",
-          "Medical Scheduled": "medical_pending",
-          "medical_pending": "medical_pending",
-          "Policy Issued": "policy_issued",
-          "policy_issued": "policy_issued",
-          "Rejected": "rejected",
-          "rejected": "rejected",
-        };
-        updates.status = statusMap[body.status] || body.status.toLowerCase();
+        updates.status = LIFE_STATUS_TO_DB[body.status] || String(body.status).toLowerCase();
       }
 
       if (body.priority !== undefined) {
@@ -216,7 +225,13 @@ export async function PATCH(
         ipAddress,
       });
 
-      return NextResponse.json({ success: true, proposal: updated });
+      return NextResponse.json({
+        success: true,
+        proposal: {
+          ...updated,
+          status: normalizeLifeStatus(updated.status),
+        },
+      });
     }
 
     // 2. Audit Log Fallback Update
@@ -288,16 +303,24 @@ export async function DELETE(
     const ipAddress = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
 
     // 1. Delete from Primary DB if present
-    await supabaseServer
+    const { error: deleteErr } = await supabaseServer
       .from("life_insurance_proposals")
       .delete()
       .eq("id", id);
 
+    if (deleteErr) {
+      return NextResponse.json({ error: deleteErr.message }, { status: 500 });
+    }
+
     // 2. Also delete from Audit Log fallback if present
-    await supabaseServer
+    const { error: auditDelErr } = await supabaseServer
       .from("audit_logs")
       .delete()
       .eq("target_id", id);
+
+    if (auditDelErr) {
+      return NextResponse.json({ error: auditDelErr.message }, { status: 500 });
+    }
 
     await recordAuditLog({
       actor: auth.user.email || "admin",

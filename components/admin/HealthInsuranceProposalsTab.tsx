@@ -170,6 +170,10 @@ export function HealthInsuranceProposalsTab({
   // Edit / Add Modal
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingProposal, setEditingProposal] = useState<HealthProposalRecord | null>(null);
+
+  // Delete Confirmation Modal
+  const [proposalToDelete, setProposalToDelete] = useState<HealthProposalRecord | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [editForm, setEditForm] = useState({
     proposer_name: "",
     proposer_mobile: "",
@@ -380,24 +384,29 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
         return;
       }
 
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to update status");
+      }
+
       showFeedback("success", `Status updated to ${newStatus}`);
       fetchProposals();
     } catch (err: any) {
-      showFeedback("error", "Failed to update status");
+      showFeedback("error", err.message || "Failed to update status");
     }
   };
 
-  // Delete Proposal
-  const handleDeleteProposal = async (proposalId: string, name: string) => {
-    if (!window.confirm(`Are you sure you want to permanently delete proposal for ${name}?`)) return;
-    if (!authToken) return;
+  // Delete Proposal (via in-app confirmation modal)
+  const confirmDeleteProposal = async () => {
+    if (!proposalToDelete || !authToken) return;
+    setIsDeleting(true);
 
     try {
       const authHeaders: Record<string, string> = {};
       if (authToken && authToken !== "cookie-authenticated") {
         authHeaders["Authorization"] = `Bearer ${authToken}`;
       }
-      const res = await fetch(`/api/admin/insurance-proposals/${proposalId}/`, {
+      const res = await fetch(`/api/admin/insurance-proposals/${proposalToDelete.id}/`, {
         method: "DELETE",
         headers: authHeaders,
         credentials: "include",
@@ -408,10 +417,23 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
         return;
       }
 
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to delete proposal");
+      }
+
+      const deletedId = proposalToDelete.id;
+      setProposals((prev) => prev.filter((p) => p.id !== deletedId));
+      if (viewingProposal?.id === deletedId) {
+        setViewingProposal(null);
+      }
+      setProposalToDelete(null);
       showFeedback("success", "Proposal deleted successfully");
-      fetchProposals();
+      fetchProposals(true);
     } catch (err: any) {
-      showFeedback("error", "Failed to delete proposal");
+      showFeedback("error", err.message || "Failed to delete proposal");
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -764,7 +786,7 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
 
                           <button
                             type="button"
-                            onClick={() => handleDeleteProposal(item.id, item.proposer_name)}
+                            onClick={() => setProposalToDelete(item)}
                             className="p-1.5 rounded-lg border border-gray-200 text-rose-500 hover:bg-rose-50 cursor-pointer"
                             title="Delete"
                           >
@@ -1093,6 +1115,46 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
                 className="px-5 py-2 rounded-xl bg-[#180D45] text-white font-bold text-xs disabled:opacity-50"
               >
                 {isImporting ? "Importing..." : "Import Proposals"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── DELETE CONFIRMATION MODAL ─── */}
+      {proposalToDelete && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl bg-rose-50 text-rose-600 shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-black text-[#180D45]">Delete Health Insurance Proposal?</h3>
+                <p className="text-xs text-gray-600 mt-1">
+                  This will permanently delete the proposal for{" "}
+                  <strong className="text-gray-900">{proposalToDelete.proposer_name}</strong>. This action cannot be undone.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setProposalToDelete(null)}
+                className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={confirmDeleteProposal}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs disabled:opacity-50 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{isDeleting ? "Deleting..." : "Delete Permanently"}</span>
               </button>
             </div>
           </div>

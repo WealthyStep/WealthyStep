@@ -215,12 +215,13 @@ export async function DELETE(
       .eq("id", params.id)
       .single();
 
-    const { error } = await supabaseServer
+    const { data: deletedRows, error } = await supabaseServer
       .from("program_participants")
       .delete()
-      .eq("id", params.id);
+      .eq("id", params.id)
+      .select("id");
 
-    if (error) {
+    if (error || !deletedRows || deletedRows.length === 0) {
       // Attempt delete from audit_logs fallback
       await supabaseServer.from("audit_logs").delete().eq("id", params.id);
     }

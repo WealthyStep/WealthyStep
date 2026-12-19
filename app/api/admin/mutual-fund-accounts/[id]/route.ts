@@ -223,16 +223,24 @@ export async function DELETE(
     const ipAddress = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
 
     // 1. Delete from Primary DB if present
-    await supabaseServer
+    const { error: deleteErr } = await supabaseServer
       .from("bse_star_mf_accounts")
       .delete()
       .eq("id", id);
 
+    if (deleteErr) {
+      return NextResponse.json({ error: deleteErr.message }, { status: 500 });
+    }
+
     // 2. Also delete from Audit Log fallback if present
-    await supabaseServer
+    const { error: auditDelErr } = await supabaseServer
       .from("audit_logs")
       .delete()
       .eq("target_id", id);
+
+    if (auditDelErr) {
+      return NextResponse.json({ error: auditDelErr.message }, { status: 500 });
+    }
 
     await recordAuditLog({
       actor: auth.user.email || "admin",

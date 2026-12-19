@@ -117,15 +117,40 @@ export async function DELETE(
       .from("health_insurance_proposals")
       .select("proposer_name, proposer_mobile")
       .eq("id", id)
-      .single();
+      .maybeSingle();
 
-    const { error: deleteErr } = await supabaseServer
+    const { data: deletedRows, error: deleteErr } = await supabaseServer
       .from("health_insurance_proposals")
       .delete()
-      .eq("id", id);
+      .eq("id", id)
+      .select("id");
 
     if (deleteErr) {
       return NextResponse.json({ error: deleteErr.message }, { status: 500 });
+    }
+
+    // Also clean up any audit_logs fallback record (by target_id or id)
+    const { data: deletedAuditByTarget } = await supabaseServer
+      .from("audit_logs")
+      .delete()
+      .eq("action", "HEALTH_INSURANCE_PROPOSAL")
+      .eq("target_id", id)
+      .select("id");
+
+    const { data: deletedAuditById } = await supabaseServer
+      .from("audit_logs")
+      .delete()
+      .eq("action", "HEALTH_INSURANCE_PROPOSAL")
+      .eq("id", id)
+      .select("id");
+
+    const totalDeleted =
+      (deletedRows?.length || 0) +
+      (deletedAuditByTarget?.length || 0) +
+      (deletedAuditById?.length || 0);
+
+    if (totalDeleted === 0) {
+      return NextResponse.json({ error: "Proposal not found" }, { status: 404 });
     }
 
     await recordAuditLog({
