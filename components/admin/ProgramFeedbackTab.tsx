@@ -45,6 +45,12 @@ import {
 } from "@/lib/feedback-validation";
 import { downloadBrandedQrCard, downloadCleanQrCode } from "@/lib/qr-card-generator";
 import { supabaseBrowser } from "@/lib/supabase-browser";
+import {
+  DateFilterControls,
+  DateFilterValue,
+  INITIAL_DATE_FILTER,
+  matchesDateFilter,
+} from "./DateFilterControls";
 
 export interface ProgramParticipant {
   id: string;
@@ -158,6 +164,12 @@ export function ProgramFeedbackTab({
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [occupationFilter, setOccupationFilter] = useState("ALL");
   const [interestFilter, setInterestFilter] = useState("ALL");
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>(INITIAL_DATE_FILTER);
+
+  const filteredParticipants = useMemo(
+    () => participants.filter((p) => matchesDateFilter(p.created_at, dateFilter)),
+    [participants, dateFilter]
+  );
 
   // QR Code State
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
@@ -601,7 +613,7 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
 
   // Export to CSV
   const handleExportCsv = () => {
-    if (participants.length === 0) {
+    if (filteredParticipants.length === 0) {
       showFeedback("error", "No participant data to export.");
       return;
     }
@@ -621,7 +633,7 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
       "IP Address",
     ];
 
-    const rows = participants.map((p) => [
+    const rows = filteredParticipants.map((p) => [
       `"${p.id}"`,
       `"${new Date(p.created_at).toLocaleString("en-IN")}"`,
       `"${p.name.replace(/"/g, '""')}"`,
@@ -645,7 +657,7 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
     link.click();
     document.body.removeChild(link);
 
-    showFeedback("success", `Exported ${participants.length} participant records to CSV.`);
+    showFeedback("success", `Exported ${filteredParticipants.length} participant records to CSV.`);
   };
 
   const getInitials = (name: string) => {
@@ -911,12 +923,20 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
             ))}
           </select>
 
-          {(statusFilter !== "ALL" || occupationFilter !== "ALL" || interestFilter !== "ALL" || searchQuery) && (
+          {/* Date Filter */}
+          <DateFilterControls value={dateFilter} onChange={setDateFilter} />
+
+          {(statusFilter !== "ALL" ||
+            occupationFilter !== "ALL" ||
+            interestFilter !== "ALL" ||
+            dateFilter.preset !== "all" ||
+            searchQuery) && (
             <button
               onClick={() => {
                 setStatusFilter("ALL");
                 setOccupationFilter("ALL");
                 setInterestFilter("ALL");
+                setDateFilter(INITIAL_DATE_FILTER);
                 setSearchQuery("");
               }}
               className="text-[11px] font-bold text-red-600 hover:underline cursor-pointer ml-auto"
@@ -934,14 +954,14 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
             <RefreshCw className="w-8 h-8 animate-spin text-[#84BD3C] mx-auto" />
             <p className="text-xs font-bold">Loading participant submissions...</p>
           </div>
-        ) : participants.length === 0 ? (
+        ) : filteredParticipants.length === 0 ? (
           <div className="py-16 text-center text-gray-500 space-y-3 max-w-sm mx-auto p-4">
             <div className="w-12 h-12 rounded-2xl bg-[#F3F7EB] text-[#446A1B] flex items-center justify-center mx-auto">
               <Users className="w-6 h-6" />
             </div>
             <h4 className="text-sm font-bold text-[#180D45]">No Participants Found</h4>
             <p className="text-xs text-gray-500">
-              {searchQuery || statusFilter !== "ALL"
+              {searchQuery || statusFilter !== "ALL" || dateFilter.preset !== "all"
                 ? "No participant records matched your filter criteria."
                 : "No submissions recorded yet. Share the QR code in your seminar to start collecting participant details!"}
             </p>
@@ -961,7 +981,7 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {participants.map((p) => {
+                {filteredParticipants.map((p) => {
                   const statusStyle = STATUS_COLOR_MAP[p.status] || STATUS_COLOR_MAP.New;
                   const cleanPhone = normalizeMobile(p.mobile);
 

@@ -35,6 +35,12 @@ import {
 } from "lucide-react";
 import { BseStarNominee, BseStarFileMeta } from "@/lib/bse-star-validation";
 import { supabaseBrowser } from "@/lib/supabase-browser";
+import {
+  DateFilterControls,
+  DateFilterValue,
+  INITIAL_DATE_FILTER,
+  matchesDateFilter,
+} from "./DateFilterControls";
 
 export interface BseStarAccountRecord {
   id: string;
@@ -114,6 +120,12 @@ export function BseStarAccountsTab({
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [kycFilter, setKycFilter] = useState("ALL");
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>(INITIAL_DATE_FILTER);
+
+  const filteredAccounts = useMemo(
+    () => accounts.filter((a) => matchesDateFilter(a.created_at, dateFilter)),
+    [accounts, dateFilter]
+  );
 
   // Detail Modal
   const [selectedAccount, setSelectedAccount] = useState<BseStarAccountRecord | null>(null);
@@ -389,7 +401,7 @@ export function BseStarAccountsTab({
 
   // Export CSV
   const handleExportCsv = () => {
-    if (accounts.length === 0) {
+    if (filteredAccounts.length === 0) {
       showFeedback("error", "No accounts to export");
       return;
     }
@@ -415,7 +427,7 @@ export function BseStarAccountsTab({
       "Submission Date",
     ];
 
-    const rows = accounts.map((a) => [
+    const rows = filteredAccounts.map((a) => [
       a.id,
       `"${a.full_name}"`,
       `"${a.mobile}"`,
@@ -451,12 +463,12 @@ export function BseStarAccountsTab({
 
   // Export JSON
   const handleExportJson = () => {
-    if (accounts.length === 0) {
+    if (filteredAccounts.length === 0) {
       showFeedback("error", "No accounts to export");
       return;
     }
 
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(accounts, null, 2));
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(filteredAccounts, null, 2));
     const dlAnchor = document.createElement("a");
     dlAnchor.setAttribute("href", dataStr);
     dlAnchor.setAttribute("download", `mutual-fund-accounts-${new Date().toISOString().slice(0, 10)}.json`);
@@ -567,7 +579,7 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
             </span>
             <h2 className="text-base font-black text-[#180D45]">Mutual Fund Accounts</h2>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-purple-100 text-purple-800">
-              {accounts.length} Total
+              {filteredAccounts.length} Total
             </span>
             <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -629,8 +641,8 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
       </div>
 
       {/* ── Filter Bar ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="relative">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[220px]">
           <Search className="w-4 h-4 absolute left-3 top-3 text-gray-400" />
           <input
             type="text"
@@ -667,6 +679,9 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
           <option value="No">KYC Pending (No)</option>
           <option value="Don't Know">Not Sure</option>
         </select>
+
+        {/* Date Filter */}
+        <DateFilterControls value={dateFilter} onChange={setDateFilter} />
       </div>
 
       {/* ── Table Card ── */}
@@ -676,7 +691,7 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
             <div className="w-6 h-6 border-2 border-[#180D45] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
             Loading Mutual Fund applications...
           </div>
-        ) : accounts.length === 0 ? (
+        ) : filteredAccounts.length === 0 ? (
           <div className="p-12 text-center text-xs text-gray-500">
             <TrendingUp className="w-10 h-10 text-gray-300 mx-auto mb-2" />
             No applications match your filter criteria.
@@ -696,7 +711,7 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {accounts.map((acc) => {
+                {filteredAccounts.map((acc) => {
                   const statusStyle = STATUS_COLORS[acc.status] || {
                     bg: "bg-gray-50",
                     text: "text-gray-700",

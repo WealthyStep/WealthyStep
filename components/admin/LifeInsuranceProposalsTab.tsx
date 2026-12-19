@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
   ShieldCheck,
   Search,
@@ -30,6 +30,12 @@ import {
 } from "lucide-react";
 import { LifeInsuranceFileMeta } from "@/lib/life-insurance-validation";
 import { supabaseBrowser } from "@/lib/supabase-browser";
+import {
+  DateFilterControls,
+  DateFilterValue,
+  INITIAL_DATE_FILTER,
+  matchesDateFilter,
+} from "./DateFilterControls";
 
 export interface LifeInsuranceProposalRecord {
   id: string;
@@ -140,6 +146,12 @@ export function LifeInsuranceProposalsTab({
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [empFilter, setEmpFilter] = useState("ALL");
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>(INITIAL_DATE_FILTER);
+
+  const filteredProposals = useMemo(
+    () => proposals.filter((p) => matchesDateFilter(p.created_at, dateFilter)),
+    [proposals, dateFilter]
+  );
 
   // Detail Modal
   const [selectedProposal, setSelectedProposal] = useState<LifeInsuranceProposalRecord | null>(null);
@@ -414,7 +426,7 @@ export function LifeInsuranceProposalsTab({
 
   // Export CSV
   const handleExportCsv = () => {
-    if (proposals.length === 0) {
+    if (filteredProposals.length === 0) {
       showFeedback("error", "No proposals to export");
       return;
     }
@@ -439,7 +451,7 @@ export function LifeInsuranceProposalsTab({
       "Submission Date",
     ];
 
-    const rows = proposals.map((p) => [
+    const rows = filteredProposals.map((p) => [
       p.id,
       `"${p.full_name}"`,
       `"${p.proposer_mobile}"`,
@@ -474,12 +486,12 @@ export function LifeInsuranceProposalsTab({
 
   // Export JSON
   const handleExportJson = () => {
-    if (proposals.length === 0) {
+    if (filteredProposals.length === 0) {
       showFeedback("error", "No proposals to export");
       return;
     }
 
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(proposals, null, 2));
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(filteredProposals, null, 2));
     const dlAnchor = document.createElement("a");
     dlAnchor.setAttribute("href", dataStr);
     dlAnchor.setAttribute("download", `life-insurance-proposals-${new Date().toISOString().slice(0, 10)}.json`);
@@ -614,7 +626,7 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
             </span>
             <h2 className="text-base font-black text-[#180D45]">Life &amp; Term Insurance Proposals</h2>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-100 text-emerald-800">
-              {proposals.length} Total
+              {filteredProposals.length} Total
             </span>
             <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -676,8 +688,8 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
       </div>
 
       {/* ── Filter Bar ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="relative">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[220px]">
           <Search className="w-4 h-4 absolute left-3 top-3 text-gray-400" />
           <input
             type="text"
@@ -713,6 +725,9 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
           <option value="Salaried Employee">Salaried Employee</option>
           <option value="Businessman">Businessman / Self-Employed</option>
         </select>
+
+        {/* Date Filter */}
+        <DateFilterControls value={dateFilter} onChange={setDateFilter} />
       </div>
 
       {/* ── Table Card ── */}
@@ -722,7 +737,7 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
             <div className="w-6 h-6 border-2 border-[#180D45] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
             Loading Life &amp; Term Insurance proposals...
           </div>
-        ) : proposals.length === 0 ? (
+        ) : filteredProposals.length === 0 ? (
           <div className="p-12 text-center text-xs text-gray-500">
             <ShieldCheck className="w-10 h-10 text-gray-300 mx-auto mb-2" />
             No proposals match your filter criteria.
@@ -742,7 +757,7 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {proposals.map((prop) => {
+                {filteredProposals.map((prop) => {
                   const statusStyle = STATUS_COLORS[prop.status] || {
                     bg: "bg-gray-50",
                     text: "text-gray-700",

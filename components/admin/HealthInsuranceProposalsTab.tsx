@@ -33,6 +33,12 @@ import {
 } from "lucide-react";
 import { InsuredMember } from "@/lib/health-insurance-validation";
 import { supabaseBrowser } from "@/lib/supabase-browser";
+import {
+  DateFilterControls,
+  DateFilterValue,
+  INITIAL_DATE_FILTER,
+  matchesDateFilter,
+} from "./DateFilterControls";
 
 export interface HealthProposalRecord {
   id: string;
@@ -147,6 +153,12 @@ export function HealthInsuranceProposalsTab({
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [policyTypeFilter, setPolicyTypeFilter] = useState("ALL");
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>(INITIAL_DATE_FILTER);
+
+  const filteredProposals = useMemo(
+    () => proposals.filter((p) => matchesDateFilter(p.created_at, dateFilter)),
+    [proposals, dateFilter]
+  );
 
   // Modals
   const [viewingProposal, setViewingProposal] = useState<HealthProposalRecord | null>(null);
@@ -405,7 +417,7 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
 
   // Export to CSV
   const handleExportCsv = () => {
-    if (proposals.length === 0) {
+    if (filteredProposals.length === 0) {
       showFeedback("error", "No proposal records to export");
       return;
     }
@@ -434,7 +446,7 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
       "Submission Date",
     ];
 
-    const rows = proposals.map((p) => [
+    const rows = filteredProposals.map((p) => [
       `"${p.id}"`,
       `"${p.proposer_name.replace(/"/g, '""')}"`,
       `"${p.proposer_pan}"`,
@@ -569,6 +581,8 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
             <option value="Don't know">Don&apos;t know</option>
           </select>
 
+          <DateFilterControls value={dateFilter} onChange={setDateFilter} />
+
           <button
             type="button"
             onClick={() => fetchProposals()}
@@ -631,14 +645,14 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
                     <span>Loading insurance proposals...</span>
                   </td>
                 </tr>
-              ) : proposals.length === 0 ? (
+              ) : filteredProposals.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="text-center py-10 text-gray-400">
                     No proposals match the selected filters.
                   </td>
                 </tr>
               ) : (
-                proposals.map((item) => {
+                filteredProposals.map((item) => {
                   const statusStyle = STATUS_COLOR_MAP[item.status] || STATUS_COLOR_MAP.New;
                   return (
                     <tr key={item.id} className="hover:bg-gray-50/80 transition-colors">

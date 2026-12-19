@@ -1,9 +1,15 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { supabaseBrowser } from "@/lib/supabase-browser";
+import {
+  DateFilterControls,
+  DateFilterValue,
+  INITIAL_DATE_FILTER,
+  matchesDateFilter,
+} from "@/components/admin/DateFilterControls";
 import {
   Users,
   FileText,
@@ -133,6 +139,7 @@ export default function AdminDashboardPage() {
   // Clients state
   const [clients, setClients] = useState<Client[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [clientDateFilter, setClientDateFilter] = useState<DateFilterValue>(INITIAL_DATE_FILTER);
   const [isLoadingClients, setIsLoadingClients] = useState(true);
 
   // Client Modal States (Add / Edit) - ONLY 4 REQUIRED FIELDS
@@ -161,6 +168,7 @@ export default function AdminDashboardPage() {
 
   // Audit Logs State
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [auditDateFilter, setAuditDateFilter] = useState<DateFilterValue>(INITIAL_DATE_FILTER);
   const [auditPage, setAuditPage] = useState(1);
   const [auditTotalPages, setAuditTotalPages] = useState(1);
   const [isLoadingAudit, setIsLoadingAudit] = useState(false);
@@ -847,12 +855,17 @@ export default function AdminDashboardPage() {
 
   const filteredClients = clients.filter((c) => {
     const q = searchQuery.toLowerCase();
-    return (
+    const matchesSearch =
       c.name.toLowerCase().includes(q) ||
       c.email.toLowerCase().includes(q) ||
-      c.mobile.includes(q)
-    );
+      c.mobile.includes(q);
+    return matchesSearch && matchesDateFilter(c.created_at, clientDateFilter);
   });
+
+  const filteredAuditLogs = useMemo(
+    () => auditLogs.filter((log) => matchesDateFilter(log.created_at, auditDateFilter)),
+    [auditLogs, auditDateFilter]
+  );
 
   const totalDocumentsCount = clients.reduce((acc, c) => acc + (c.documents?.length || 0), 0);
 
@@ -1234,7 +1247,9 @@ export default function AdminDashboardPage() {
                 )}
               </div>
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <DateFilterControls value={clientDateFilter} onChange={setClientDateFilter} />
+
                 <button
                   onClick={openAddClientModal}
                   className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#180D45] hover:bg-[#25156B] text-white text-xs font-bold transition-all shadow-md hover:shadow-lg cursor-pointer active:scale-95"
@@ -1499,7 +1514,9 @@ export default function AdminDashboardPage() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <DateFilterControls value={auditDateFilter} onChange={setAuditDateFilter} />
+
                 <button
                   onClick={() => setIsPurgeModalOpen(true)}
                   disabled={isPurgingLogs}
@@ -1542,14 +1559,14 @@ export default function AdminDashboardPage() {
                           <span>Loading audit records...</span>
                         </td>
                       </tr>
-                    ) : auditLogs.length === 0 ? (
+                    ) : filteredAuditLogs.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="py-12 text-center text-gray-400">
                           No audit log records found.
                         </td>
                       </tr>
                     ) : (
-                      auditLogs.map((log) => (
+                      filteredAuditLogs.map((log) => (
                         <tr key={log.id} className="hover:bg-gray-50/80 transition-colors">
                           <td className="py-3 px-4 font-mono text-[11px] text-gray-500 whitespace-nowrap">
                             {new Date(log.created_at).toLocaleString("en-IN")}
