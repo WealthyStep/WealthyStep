@@ -3,6 +3,7 @@ import { supabaseServer } from "@/lib/supabase-server";
 import { validateHealthInsuranceProposal } from "@/lib/health-insurance-validation";
 import { recordAuditLog } from "@/lib/audit";
 import { sendHealthInsuranceProposalEmail } from "@/lib/health-insurance-email";
+import { getTrustedClientIp, isTrustedLocalRequest } from "@/lib/request-security";
 
 // Rate limiter: 15 submissions per minute per IP
 const rateLimitMap = new Map<string, { count: number; expiresAt: number }>();
@@ -23,10 +24,7 @@ function isRateLimited(ip: string): boolean {
 }
 
 export async function POST(request: Request) {
-  const ipAddress =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
+  const ipAddress = getTrustedClientIp(request);
   const userAgent = request.headers.get("user-agent") || "unknown";
 
   // 1. IP Rate Limiting Check
@@ -51,13 +49,7 @@ export async function POST(request: Request) {
 
     // 3. Cloudflare Turnstile Verification
     const turnstileToken = body.turnstileToken;
-    const isLocalRequest =
-      ipAddress === "::1" ||
-      ipAddress === "127.0.0.1" ||
-      ipAddress.startsWith("192.168.") ||
-      ipAddress.startsWith("100.") ||
-      ipAddress.startsWith("10.") ||
-      process.env.NODE_ENV !== "production";
+    const isLocalRequest = isTrustedLocalRequest(request);
 
     const isTestKey =
       turnstileToken === "fallback-token" ||

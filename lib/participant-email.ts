@@ -272,8 +272,8 @@ export async function sendParticipantNotificationEmail(
     }
   }
 
-  // Development / Simulation Fallback (Logged safely)
-  console.log(`[DEV NOTIFICATION] New participant submission for ${data.name} (+91 ${data.mobile}) sent to ${recipientEmail}`);
+  // Development / Simulation Fallback (Logged safely without PII)
+  console.log(`[DEV NOTIFICATION] New participant submission queued for admin notification.`);
   return { success: true, messageId: "dev-simulated-id" };
 }
 

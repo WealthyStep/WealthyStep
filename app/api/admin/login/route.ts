@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
-import { cacheAdminSession, isAuthorizedAdmin } from "@/lib/admin-auth";
+import { cacheAdminSession, isAuthorizedAdmin, validateCsrfOrigin } from "@/lib/admin-auth";
 
 // Sliding-window IP rate limiter to protect against brute-force password guessing
 interface RateLimitEntry {
@@ -55,6 +55,13 @@ function clearRateLimit(ip: string) {
 }
 
 export async function POST(request: Request) {
+  const csrf = validateCsrfOrigin(request);
+  if (!csrf.valid) {
+    return NextResponse.json(
+      { error: "Cross-origin request forbidden." },
+      { status: 403 }
+    );
+  }
   const ip = getClientIp(request);
 
   // 1. Enforce Rate Limiting

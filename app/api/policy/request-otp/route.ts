@@ -73,11 +73,12 @@ export async function POST(request: Request) {
       );
     }
 
-    // 2. Query Client Record in Supabase by email
+    // 2. Query Client Record in Supabase by email (escape ILIKE wildcards)
+    const { escapeIlikePattern } = await import("@/lib/request-security");
     const { data: clients, error: searchError } = await supabaseServer
       .from("clients")
       .select("id, name, mobile, email, dob")
-      .ilike("email", cleanEmail)
+      .ilike("email", escapeIlikePattern(cleanEmail))
       .limit(10);
 
     let matchedClient = null;
@@ -113,7 +114,7 @@ export async function POST(request: Request) {
       .eq("verified", false);
 
     // Insert new OTP record
-    await supabaseServer.from("otp_requests").insert({
+    const { error: otpInsertErr } = await supabaseServer.from("otp_requests").insert({
       client_id: matchedClient.id,
       identifier: identifier,
       otp_hash: otpHash,
@@ -122,6 +123,14 @@ export async function POST(request: Request) {
       expires_at: expiresAt,
       verified: false,
     });
+
+    if (otpInsertErr) {
+      console.error("Failed to persist OTP request:", otpInsertErr);
+      return NextResponse.json(
+        { error: "Unable to process verification code right now. Please try again." },
+        { status: 500 }
+      );
+    }
 
     // Send OTP via Brevo
     const emailResult = await sendOtpEmail({

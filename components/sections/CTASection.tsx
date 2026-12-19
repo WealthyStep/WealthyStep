@@ -57,12 +57,12 @@ export function CTASection() {
                 >
                   Get Started <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover:translate-x-1" />
                 </Link>
-                <Link
-                  href="/contact"
+                <a
+                  href="tel:+919000929666"
                   className="inline-flex items-center rounded-full border border-white/30 text-white hover:bg-white hover:text-navy px-8 py-4 text-base font-bold transition-all"
                 >
                   <PhoneCall className="mr-2 h-5 w-5 opacity-80" /> Call Us Now
-                </Link>
+                </a>
               </div>
 
               {/* Trust Markers */}

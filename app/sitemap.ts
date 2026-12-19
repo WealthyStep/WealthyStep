@@ -80,7 +80,7 @@ function getPageRoutes(subDir: string = "", baseRoute: string = ""): string[] {
  * Guarantees zero localhost URLs, full trailing slash normalization, and automated route discovery.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const discoveredRoutes = getPageRoutes("app");
+  const discoveredRoutes = getPageRoutes();
 
   // Map discovered static routes and merge with ROUTES_SEO registry metadata
   const staticSitemapEntries: MetadataRoute.Sitemap = discoveredRoutes

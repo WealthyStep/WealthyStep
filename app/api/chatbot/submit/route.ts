@@ -3,12 +3,10 @@ import nodemailer from 'nodemailer';
 import { leadDataSchema } from '@/lib/chatbot/validators';
 import { supabaseServer } from '@/lib/supabase-server';
 import { z } from 'zod';
+import { getTrustedClientIp, isTrustedLocalRequest, escapeHtml } from '@/lib/request-security';
 
 export async function POST(req: Request) {
-  const ipAddress =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown";
+  const ipAddress = getTrustedClientIp(req);
   const userAgent = req.headers.get("user-agent") || "unknown";
 
   try {
@@ -16,12 +14,7 @@ export async function POST(req: Request) {
 
     // 1. Turnstile Verification
     const turnstileToken = body.turnstileToken;
-    const isLocalRequest =
-      ipAddress === "::1" ||
-      ipAddress === "127.0.0.1" ||
-      ipAddress.startsWith("192.168.") ||
-      ipAddress.startsWith("10.") ||
-      process.env.NODE_ENV !== "production";
+    const isLocalRequest = isTrustedLocalRequest(req);
 
     const isTestToken =
       turnstileToken === "fallback-token" ||
@@ -197,20 +190,20 @@ export async function POST(req: Request) {
                           <tr>
                             <td style="padding: 10px 0; border-bottom: 1px solid #f1f5f9; color: #64748b;"><strong>Mobile</strong></td>
                             <td style="padding: 10px 0; border-bottom: 1px solid #f1f5f9; color: #0f172a; font-weight: 600;">
-                              <a href="tel:+91${parsed.phone}" style="color: #180D45; text-decoration: none;">+91 ${parsed.phone}</a>
-                              <a href="https://wa.me/91${parsed.phone}" target="_blank" style="margin-left: 10px; color: #16a34a; font-weight: 700; text-decoration: none;">💬 WhatsApp</a>
+                              <a href="tel:+91${escapeHtml(parsed.phone)}" style="color: #180D45; text-decoration: none;">+91 ${escapeHtml(parsed.phone)}</a>
+                              <a href="https://wa.me/91${escapeHtml(parsed.phone)}" target="_blank" style="margin-left: 10px; color: #16a34a; font-weight: 700; text-decoration: none;">💬 WhatsApp</a>
                             </td>
                           </tr>
                           <tr>
                             <td style="padding: 10px 0; border-bottom: 1px solid #f1f5f9; color: #64748b;"><strong>Email</strong></td>
                             <td style="padding: 10px 0; border-bottom: 1px solid #f1f5f9; color: #0f172a; font-weight: 600;">
-                              <a href="mailto:${parsed.email}" style="color: #180D45;">${parsed.email}</a>
+                              <a href="mailto:${escapeHtml(parsed.email)}" style="color: #180D45;">${escapeHtml(parsed.email)}</a>
                             </td>
                           </tr>
                           <tr>
                             <td style="padding: 10px 0; border-bottom: 1px solid #f1f5f9; color: #64748b;"><strong>Service</strong></td>
                             <td style="padding: 10px 0; border-bottom: 1px solid #f1f5f9; color: #0f172a; font-weight: 600;">
-                              <span style="background-color: #f8fafc; padding: 4px 10px; border-radius: 6px; border: 1px solid #e2e8f0; color: #180D45;">${parsed.service}</span>
+                              <span style="background-color: #f8fafc; padding: 4px 10px; border-radius: 6px; border: 1px solid #e2e8f0; color: #180D45;">${escapeHtml(parsed.service)}</span>
                             </td>
                           </tr>
                         </table>

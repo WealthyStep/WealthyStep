@@ -106,29 +106,32 @@ export async function uploadBase64FileToB2(
     };
   }
 
+  const base64Data = fileItem.base64.replace(/^data:[^;]+;base64,/, "");
+  const buffer = Buffer.from(base64Data, "base64");
+
+  // 1. Strict Size Limit Enforcement (10 MB) — outside B2 upload fallback so invalid files are rejected
+  if (buffer.length > 10 * 1024 * 1024) {
+    console.warn(`[File Upload Rejected] File exceeds 10 MB limit: ${cleanName}`);
+    throw new Error(`File "${cleanName}" exceeds 10 MB limit.`);
+  }
+
+  // 2. Allowed Extensions & MIME verification
+  const allowedExts = /\.(pdf|jpg|jpeg|png|webp|doc|docx)$/i;
+  if (!cleanName.match(allowedExts)) {
+    console.warn(`[File Upload Rejected] Unsupported file extension: ${cleanName}`);
+    throw new Error(`File "${cleanName}" has an unsupported format.`);
+  }
+
+  // 3. Magic Bytes File Signature Verification
+  if (
+    cleanName.toLowerCase().endsWith(".pdf") &&
+    (buffer.length < 4 || buffer.subarray(0, 4).toString("ascii") !== "%PDF")
+  ) {
+    console.warn(`[File Upload Rejected] Malformed PDF signature: ${cleanName}`);
+    throw new Error(`File "${cleanName}" is not a valid PDF document.`);
+  }
+
   try {
-    const base64Data = fileItem.base64.replace(/^data:[^;]+;base64,/, "");
-    const buffer = Buffer.from(base64Data, "base64");
-
-    // 1. Strict Size Limit Enforcement (10 MB)
-    if (buffer.length > 10 * 1024 * 1024) {
-      console.warn(`[File Upload Rejected] File exceeds 10 MB limit: ${cleanName}`);
-      throw new Error(`File "${cleanName}" exceeds 10 MB limit.`);
-    }
-
-    // 2. Allowed Extensions & MIME verification
-    const allowedExts = /\.(pdf|jpg|jpeg|png|webp|doc|docx)$/i;
-    if (!cleanName.match(allowedExts)) {
-      console.warn(`[File Upload Rejected] Unsupported file extension: ${cleanName}`);
-      throw new Error(`File "${cleanName}" has an unsupported format.`);
-    }
-
-    // 3. Magic Bytes File Signature Verification
-    if (cleanName.endsWith(".pdf") && (buffer.length < 4 || buffer.subarray(0, 4).toString("ascii") !== "%PDF")) {
-      console.warn(`[File Upload Rejected] Malformed PDF signature: ${cleanName}`);
-      throw new Error(`File "${cleanName}" is not a valid PDF document.`);
-    }
-
     await uploadBufferToB2(buffer, fileKey, mimeType);
 
     // Return clean metadata WITHOUT the heavy base64 string (saving 99.9% database space!)
@@ -280,11 +283,22 @@ export async function getB2StorageMetrics(): Promise<{
   const { client, bucketName } = getB2Client();
   const totalBytes = 10 * 1024 * 1024 * 1024; // 10 GB Free Tier (10,737,418,240 bytes)
   try {
-    const command = new ListObjectsV2Command({ Bucket: bucketName });
-    const response = await client.send(command);
-    const contents = response.Contents || [];
-    const usedBytes = contents.reduce((acc, item) => acc + (item.Size || 0), 0);
-    const fileCount = response.KeyCount || contents.length;
+    let usedBytes = 0;
+    let fileCount = 0;
+    let continuationToken: string | undefined = undefined;
+
+    do {
+      const command: ListObjectsV2Command = new ListObjectsV2Command({
+        Bucket: bucketName,
+        ContinuationToken: continuationToken,
+      });
+      const response = await client.send(command);
+      const contents = response.Contents || [];
+      usedBytes += contents.reduce((acc, item) => acc + (item.Size || 0), 0);
+      fileCount += response.KeyCount || contents.length;
+      continuationToken = response.IsTruncated ? response.NextContinuationToken : undefined;
+    } while (continuationToken);
+
     const usagePercent = parseFloat(((usedBytes / totalBytes) * 100).toFixed(4));
     return {
       usedBytes,

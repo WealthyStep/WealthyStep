@@ -196,20 +196,27 @@ export async function checkDuplicateClient(
     }
   }
 
-  // 2. Check Duplicate Mobile
+  // 2. Check Duplicate Mobile (SQL-filtered instead of full-table scan)
   if (mobile) {
     const normMobile = normalizeMobile(mobile);
+    const trimmedMobile = mobile.trim().replace(/[,()\\]/g, "");
     let query = supabase
       .from("clients")
-      .select("id, name, email, mobile");
+      .select("id, name, email, mobile")
+      .or(
+        normMobile
+          ? `mobile.eq.${trimmedMobile},mobile.ilike.%${normMobile}`
+          : `mobile.eq.${trimmedMobile}`
+      )
+      .limit(10);
 
     if (excludeClientId) {
       query = query.neq("id", excludeClientId);
     }
 
-    const { data: allClients, error: mobileErr } = await query;
-    if (!mobileErr && allClients && allClients.length > 0) {
-      const match = allClients.find(
+    const { data: candidates, error: mobileErr } = await query;
+    if (!mobileErr && candidates && candidates.length > 0) {
+      const match = candidates.find(
         (c: any) =>
           normalizeMobile(c.mobile) === normMobile ||
           c.mobile.trim() === mobile.trim()

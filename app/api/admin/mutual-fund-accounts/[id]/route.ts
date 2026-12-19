@@ -10,6 +10,7 @@ async function findAuditFallbackRow(id: string) {
   const query = supabaseServer
     .from("audit_logs")
     .select("*")
+    .in("action", ["MUTUAL_FUNDS_ACCOUNT_SUBMITTED", "BSE_STAR_MF_APPLICATION_SUBMITTED"])
     .order("created_at", { ascending: false })
     .limit(1);
 

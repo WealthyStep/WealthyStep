@@ -46,6 +46,7 @@ async function findAuditFallbackRow(id: string) {
   const query = supabaseServer
     .from("audit_logs")
     .select("*")
+    .eq("action", "LIFE_INSURANCE_PROPOSAL_SUBMITTED")
     .order("created_at", { ascending: false })
     .limit(1);
 

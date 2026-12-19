@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
-import { invalidateAdminSession } from "@/lib/admin-auth";
+import { invalidateAdminSession, validateCsrfOrigin } from "@/lib/admin-auth";
 
 export async function POST(request: Request) {
+  const csrf = validateCsrfOrigin(request);
+  if (!csrf.valid) {
+    return NextResponse.json(
+      { error: "Cross-origin request forbidden." },
+      { status: 403 }
+    );
+  }
   try {
     // Extract token if present
     const authHeader = request.headers.get("authorization") || request.headers.get("Authorization");

@@ -271,7 +271,7 @@ export async function POST(request: Request) {
       for (const item of body.proposals) {
         if (!item.proposerName || !item.proposerMobile) continue;
         const now = new Date().toISOString();
-        await supabaseServer.from("health_insurance_proposals").insert({
+        const { error: insertErr } = await supabaseServer.from("health_insurance_proposals").insert({
           proposer_name: item.proposerName,
           proposer_pan: item.proposerPan || "PANNOTPROV",
           proposer_dob: item.proposerDob || "1990-01-01",
@@ -311,7 +311,9 @@ export async function POST(request: Request) {
           created_at: now,
           updated_at: now,
         });
-        importedCount++;
+        if (!insertErr) {
+          importedCount++;
+        }
       }
 
       await recordAuditLog({

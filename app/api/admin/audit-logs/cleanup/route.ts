@@ -9,7 +9,18 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json().catch(() => ({}));
-    const retentionDays = typeof body.days === "number" ? body.days : body.all ? 0 : 30;
+    let retentionDays = 30;
+    if (body.all === true) {
+      retentionDays = 0;
+    } else if (typeof body.days === "number") {
+      if (!Number.isFinite(body.days) || !Number.isInteger(body.days) || body.days < 1 || body.days > 3650) {
+        return NextResponse.json(
+          { error: "Invalid retention days. Must be an integer between 1 and 3650." },
+          { status: 400 }
+        );
+      }
+      retentionDays = body.days;
+    }
 
     const result = await pruneOldAuditLogs(retentionDays);
 

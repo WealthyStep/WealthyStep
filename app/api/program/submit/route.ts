@@ -58,10 +58,8 @@ async function runBounded(promise: Promise<unknown>, label: string): Promise<voi
 }
 
 export async function POST(request: Request) {
-  const ipAddress =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
+  const { getTrustedClientIp, isTrustedLocalRequest } = await import("@/lib/request-security");
+  const ipAddress = getTrustedClientIp(request);
   const userAgent = request.headers.get("user-agent") || "unknown";
 
   // 1. IP Rate Limiting Check (allows live event bursts on shared venue Wi-Fi)
@@ -86,13 +84,7 @@ export async function POST(request: Request) {
 
     // 3. Cloudflare Turnstile Verification
     const turnstileToken = body.turnstileToken;
-    const isLocalRequest =
-      ipAddress === "::1" ||
-      ipAddress === "127.0.0.1" ||
-      ipAddress.startsWith("192.168.") ||
-      ipAddress.startsWith("100.") ||
-      ipAddress.startsWith("10.") ||
-      process.env.NODE_ENV !== "production";
+    const isLocalRequest = isTrustedLocalRequest(request);
 
     const isTestKey =
       turnstileToken === "fallback-token" ||

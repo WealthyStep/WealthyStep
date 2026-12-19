@@ -52,11 +52,12 @@ export async function POST(request: Request) {
     const cleanMobile = mobile ? normalizeMobile(String(mobile).trim()) : "";
     const submittedOtp = String(otp).trim();
 
-    // 1. Find client record
+    // 1. Find client record (escape ILIKE wildcards)
+    const { escapeIlikePattern } = await import("@/lib/request-security");
     const { data: clients, error: clientErr } = await supabaseServer
       .from("clients")
       .select("id, name, mobile, email, dob, policy_number")
-      .ilike("email", cleanEmail)
+      .ilike("email", escapeIlikePattern(cleanEmail))
       .limit(10);
 
     let client = null;
@@ -110,9 +111,14 @@ export async function POST(request: Request) {
       );
     }
 
-    // Compare hashes
+    // Compare hashes in constant time
     const submittedHash = hashOtp(submittedOtp);
-    if (submittedHash !== activeOtp.otp_hash) {
+    const { timingSafeEqual } = await import("crypto");
+    const submittedBuf = Buffer.from(submittedHash, "utf8");
+    const storedBuf = Buffer.from(String(activeOtp.otp_hash || ""), "utf8");
+    const hashesMatch =
+      submittedBuf.length === storedBuf.length && timingSafeEqual(submittedBuf, storedBuf);
+    if (!hashesMatch) {
       const newAttempts = activeOtp.attempts + 1;
       await supabaseServer
         .from("otp_requests")

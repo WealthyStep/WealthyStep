@@ -162,7 +162,10 @@ export default function RetailInsurancePage() {
       </section>
 
       {/* ── Specialised Health Cover Highlight (Compact & Clean) ── */}
-      <section className="py-10 bg-gradient-to-r from-[#ECFDF5] via-[#F0FDF4] to-white border-t border-b border-emerald-100">
+      <section
+        id="specialised-health"
+        className="py-10 bg-gradient-to-r from-[#ECFDF5] via-[#F0FDF4] to-white border-t border-b border-emerald-100 scroll-mt-24"
+      >
         <div className="container mx-auto max-w-[1240px] px-4 sm:px-6">
           <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 bg-white rounded-3xl p-6 sm:p-8 border border-emerald-200/80 shadow-xs">
             <div className="max-w-3xl">
