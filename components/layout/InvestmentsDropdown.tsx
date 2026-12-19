@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Globe, TrendingUp, Layers, PieChart, FileCheck2, ArrowRight } from "lucide-react";
+import { Globe, TrendingUp, Layers, PieChart, ArrowRight } from "lucide-react";
 
 interface InvestmentsDropdownProps {
   onItemClick?: () => void;
@@ -106,24 +106,6 @@ export function InvestmentsDropdown({ onItemClick }: InvestmentsDropdownProps) {
             <ArrowRight className="w-3.5 h-3.5 text-gray-300 group-hover:text-purple-600 group-hover:translate-x-0.5 transition-all shrink-0" />
           </Link>
         </div>
-      </div>
-
-      {/* ── Quick Action Footer ── */}
-      <div className="bg-[#F7F9F4] border-t border-gray-100 px-4 py-2.5 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <FileCheck2 className="w-4 h-4 text-[#446A1B] shrink-0" />
-          <span className="text-[11px] font-semibold text-navy truncate">
-            Mutual Funds Account Opening
-          </span>
-        </div>
-        <Link
-          href="/mutual-funds-form"
-          onClick={onItemClick}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#180D45] hover:bg-[#25156B] text-white text-[11px] font-bold transition-colors shrink-0"
-        >
-          <span>Start Intake</span>
-          <ArrowRight className="w-3 h-3 text-[#84BD3C]" />
-        </Link>
       </div>
     </div>
   );

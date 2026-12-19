@@ -7,8 +7,6 @@ import {
   HeartPulse,
   Car,
   Building2,
-  ShieldCheck,
-  Shield,
   ArrowRight,
 } from "lucide-react";
 
@@ -94,31 +92,6 @@ export function InsuranceDropdown({ onItemClick }: InsuranceDropdownProps) {
               </Link>
             );
           })}
-        </div>
-      </div>
-
-      {/* ── Quick Proposal Forms Footer ── */}
-      <div className="bg-[#F7F9F4] border-t border-gray-100 px-4 py-2.5 flex items-center justify-between gap-2">
-        <span className="text-[10px] font-black uppercase tracking-wider text-gray-400">
-          Quick Proposal Forms
-        </span>
-        <div className="flex items-center gap-2">
-          <Link
-            href="/health-insurance-form"
-            onClick={onItemClick}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-bold transition-colors"
-          >
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Health Form</span>
-          </Link>
-          <Link
-            href="/life-insurance-form"
-            onClick={onItemClick}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#180D45] hover:bg-[#25156B] text-white text-[11px] font-bold transition-colors"
-          >
-            <Shield className="w-3.5 h-3.5 text-[#84BD3C]" />
-            <span>Life &amp; Term Form</span>
-          </Link>
         </div>
       </div>
     </div>
