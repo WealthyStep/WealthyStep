@@ -443,15 +443,8 @@ export default function AdminDashboardPage() {
       )
       .subscribe();
 
-    const interval = setInterval(() => {
-      if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        fetchBadgeCounts();
-      }
-    }, 20000);
-
     return () => {
       supabaseBrowser.removeChannel(channel);
-      clearInterval(interval);
     };
   }, [authToken, fetchBadgeCounts]);
 

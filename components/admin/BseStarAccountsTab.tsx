@@ -246,7 +246,7 @@ export function BseStarAccountsTab({
     fetchAccounts();
   }, [fetchAccounts]);
 
-  // Real-time Supabase subscription + fallback polling
+  // Real-time Supabase subscription (updates only on actual DB changes; no periodic auto-refresh)
   useEffect(() => {
     if (!authToken) return;
 
@@ -261,15 +261,8 @@ export function BseStarAccountsTab({
       )
       .subscribe();
 
-    const interval = setInterval(() => {
-      if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        fetchAccounts(true);
-      }
-    }, 15000);
-
     return () => {
       supabaseBrowser.removeChannel(channel);
-      clearInterval(interval);
     };
   }, [authToken, fetchAccounts]);
 

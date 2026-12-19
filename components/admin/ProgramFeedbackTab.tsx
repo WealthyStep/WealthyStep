@@ -274,9 +274,9 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
   };
 
   // Fetch Participants
-  const fetchParticipants = useCallback(async () => {
+  const fetchParticipants = useCallback(async (silent = false) => {
     if (!authToken) return;
-    setIsLoading(true);
+    if (!silent) setIsLoading(true);
 
     try {
       const params = new URLSearchParams();
@@ -310,7 +310,7 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
       console.error("Fetch participants error:", err);
       showFeedbackRef.current("error", err.message || "Failed to load participant submissions.");
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   }, [authToken, searchQuery, statusFilter, occupationFilter, interestFilter]);
 
@@ -318,7 +318,7 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
     fetchParticipants();
   }, [fetchParticipants]);
 
-  // Real-time Supabase subscription + fallback polling for live updates
+  // Real-time Supabase subscription (silent updates on actual DB changes; no periodic auto-refresh)
   useEffect(() => {
     if (!authToken) return;
 
@@ -328,20 +328,13 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
         "postgres_changes",
         { event: "*", schema: "public", table: "program_participants" },
         () => {
-          fetchParticipants();
+          fetchParticipants(true);
         }
       )
       .subscribe();
 
-    const interval = setInterval(() => {
-      if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        fetchParticipants();
-      }
-    }, 15000);
-
     return () => {
       supabaseBrowser.removeChannel(channel);
-      clearInterval(interval);
     };
   }, [authToken, fetchParticipants]);
 
@@ -863,7 +856,7 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
             </button>
 
             <button
-              onClick={fetchParticipants}
+              onClick={() => fetchParticipants()}
               className="p-2 rounded-xl bg-[#FAFBF7] hover:bg-gray-100 border border-gray-200 text-gray-600 hover:text-[#180D45] transition-all cursor-pointer"
               title="Refresh list"
             >

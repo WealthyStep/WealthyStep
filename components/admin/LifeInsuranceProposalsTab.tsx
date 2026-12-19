@@ -271,7 +271,7 @@ export function LifeInsuranceProposalsTab({
     fetchProposals();
   }, [fetchProposals]);
 
-  // Real-time Supabase subscription + fallback polling
+  // Real-time Supabase subscription (updates only on actual DB changes; no periodic auto-refresh)
   useEffect(() => {
     if (!authToken) return;
 
@@ -286,15 +286,8 @@ export function LifeInsuranceProposalsTab({
       )
       .subscribe();
 
-    const interval = setInterval(() => {
-      if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        fetchProposals(true);
-      }
-    }, 15000);
-
     return () => {
       supabaseBrowser.removeChannel(channel);
-      clearInterval(interval);
     };
   }, [authToken, fetchProposals]);
 

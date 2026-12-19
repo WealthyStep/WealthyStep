@@ -283,7 +283,7 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
     fetchProposals();
   }, [fetchProposals]);
 
-  // Real-time Supabase subscription + fallback polling
+  // Real-time Supabase subscription (updates only on actual DB changes; no periodic auto-refresh)
   useEffect(() => {
     if (!authToken) return;
 
@@ -298,15 +298,8 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
       )
       .subscribe();
 
-    const interval = setInterval(() => {
-      if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        fetchProposals(true);
-      }
-    }, 15000);
-
     return () => {
       supabaseBrowser.removeChannel(channel);
-      clearInterval(interval);
     };
   }, [authToken, fetchProposals]);
 
