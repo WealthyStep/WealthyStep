@@ -34,6 +34,7 @@ interface AdminSidebarProps {
   };
   isMobileOpen: boolean;
   onCloseMobile: () => void;
+  realtimeStatus?: "connecting" | "live" | "error";
 }
 
 export function AdminSidebar({
@@ -42,6 +43,7 @@ export function AdminSidebar({
   counts,
   isMobileOpen,
   onCloseMobile,
+  realtimeStatus = "connecting",
 }: AdminSidebarProps) {
   const mainItems: NavItem[] = [
     { id: "overview", label: "Dashboard", icon: LayoutDashboard },
@@ -141,10 +143,22 @@ export function AdminSidebar({
       <div className="p-3 border-t border-white/10 space-y-2.5 shrink-0">
         <div className="px-3 py-2 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between text-[11px]">
           <span className="text-white/70 font-semibold">Realtime Sync</span>
-          <span className="inline-flex items-center gap-1.5 text-[#84BD3C] font-bold">
-            <span className="w-2 h-2 rounded-full bg-[#84BD3C] animate-pulse" />
-            Live
-          </span>
+          {realtimeStatus === "live" ? (
+            <span className="inline-flex items-center gap-1.5 text-[#84BD3C] font-bold">
+              <span className="w-2 h-2 rounded-full bg-[#84BD3C] animate-pulse" />
+              Live
+            </span>
+          ) : realtimeStatus === "error" ? (
+            <span className="inline-flex items-center gap-1.5 text-amber-300 font-bold">
+              <span className="w-2 h-2 rounded-full bg-amber-400" />
+              Reconnecting
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-white/60 font-bold">
+              <span className="w-2 h-2 rounded-full bg-white/40 animate-pulse" />
+              Connecting
+            </span>
+          )}
         </div>
 
         <a

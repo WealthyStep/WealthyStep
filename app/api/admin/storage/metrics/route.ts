@@ -36,12 +36,26 @@ export async function GET(request: Request) {
     const b2Metrics = await getB2StorageMetrics();
 
     // 2. Fetch live Supabase row counts and document metadata
-    const [clientsRes, docsRes, auditRes, otpRes, sessionsRes] = await Promise.all([
+    const [
+      clientsRes,
+      docsRes,
+      auditRes,
+      otpRes,
+      sessionsRes,
+      healthRes,
+      lifeRes,
+      mfRes,
+      participantsRes,
+    ] = await Promise.all([
       supabaseServer.from("clients").select("id", { count: "exact", head: true }),
       supabaseServer.from("documents").select("file_size"),
       supabaseServer.from("audit_logs").select("id", { count: "exact", head: true }),
       supabaseServer.from("otp_requests").select("id", { count: "exact", head: true }),
       supabaseServer.from("verified_sessions").select("id", { count: "exact", head: true }),
+      supabaseServer.from("health_insurance_proposals").select("id", { count: "exact", head: true }),
+      supabaseServer.from("life_insurance_proposals").select("id", { count: "exact", head: true }),
+      supabaseServer.from("bse_star_mf_accounts").select("id", { count: "exact", head: true }),
+      supabaseServer.from("program_participants").select("id", { count: "exact", head: true }),
     ]);
 
     const clientCount = clientsRes.count || 0;
@@ -49,6 +63,11 @@ export async function GET(request: Request) {
     const auditCount = auditRes.count || 0;
     const otpCount = otpRes.count || 0;
     const sessionCount = sessionsRes.count || 0;
+    const formSubmissionsCount =
+      (healthRes.count || 0) +
+      (lifeRes.count || 0) +
+      (mfRes.count || 0) +
+      (participantsRes.count || 0);
 
     const totalDocBytesFromDb = docsRes.data
       ? docsRes.data.reduce((acc, doc) => acc + (Number(doc.file_size) || 0), 0)
@@ -71,7 +90,8 @@ export async function GET(request: Request) {
       docCount * 400 +
       auditCount * 450 +
       otpCount * 250 +
-      sessionCount * 250;
+      sessionCount * 250 +
+      formSubmissionsCount * 1200;
 
     const supabaseTotalBytes = 500 * 1024 * 1024; // 500 MB Free Tier
     const supabaseUsagePercent = parseFloat(((estimatedDbBytes / supabaseTotalBytes) * 100).toFixed(4));
@@ -112,7 +132,14 @@ export async function GET(request: Request) {
           auditLogs: auditCount,
           otpRequests: otpCount,
           verifiedSessions: sessionCount,
-          totalRows: clientCount + docCount + auditCount + otpCount + sessionCount,
+          formSubmissions: formSubmissionsCount,
+          totalRows:
+            clientCount +
+            docCount +
+            auditCount +
+            otpCount +
+            sessionCount +
+            formSubmissionsCount,
         },
       },
     };

@@ -188,7 +188,11 @@ export function DashboardOverviewTab({
               <div
                 className="bg-gradient-to-r from-purple-500 to-indigo-600 h-1.5 rounded-full transition-all duration-500"
                 style={{
-                  width: `${Math.max(2, Math.min(100, (storageMetrics?.b2.usagePercent || 0) * 10))}%`,
+                  width: `${
+                    storageMetrics?.b2.usagePercent
+                      ? Math.max(2, Math.min(100, storageMetrics.b2.usagePercent))
+                      : 0
+                  }%`,
                 }}
               />
             </div>
@@ -230,7 +234,11 @@ export function DashboardOverviewTab({
               <div
                 className="bg-gradient-to-r from-[#84BD3C] to-emerald-600 h-1.5 rounded-full transition-all duration-500"
                 style={{
-                  width: `${Math.max(2, Math.min(100, (storageMetrics?.supabase.usagePercent || 0) * 5))}%`,
+                  width: `${
+                    storageMetrics?.supabase.usagePercent
+                      ? Math.max(2, Math.min(100, storageMetrics.supabase.usagePercent))
+                      : 0
+                  }%`,
                 }}
               />
             </div>
@@ -264,9 +272,9 @@ export function DashboardOverviewTab({
             </span>
           </div>
 
-          <div className="h-64 w-full min-w-[200px]">
+          <div className="h-64 w-full min-w-0">
             {isActive && (
-              <ResponsiveContainer width="100%" height="100%" minWidth={200} minHeight={240}>
+              <ResponsiveContainer width="100%" height={256}>
                 <BarChart data={chartData} margin={{ top: 10, right: 16, left: -12, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" vertical={false} />
                   <XAxis
@@ -282,10 +290,12 @@ export function DashboardOverviewTab({
                     tickLine={false}
                   />
                   <Tooltip
-                    cursor={{ fill: "#FAFBF7" }}
+                    cursor={{ fill: "rgba(132, 189, 60, 0.08)" }}
+                    formatter={(value) => [value ?? 0, "Submissions"]}
                     contentStyle={{
                       borderRadius: "12px",
                       border: "1px solid #E5E7EB",
+                      boxShadow: "0 8px 24px -4px rgba(24, 13, 69, 0.08)",
                       fontSize: "12px",
                       fontWeight: 700,
                     }}
@@ -371,7 +381,7 @@ export function DashboardOverviewTab({
                   <p className="text-[11px] text-gray-500 mt-1 flex items-center gap-1 truncate">
                     <Clock className="w-3 h-3 text-gray-400 shrink-0" />
                     <span className="truncate">
-                      Latest: <strong className="text-gray-700">{mod.latest.name}</strong> ({mod.latest.status})
+                      Latest: <strong className="text-gray-700">{mod.latest.name}</strong> ({mod.latest.status || "New"})
                     </span>
                   </p>
                 ) : (

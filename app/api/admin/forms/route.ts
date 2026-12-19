@@ -36,15 +36,21 @@ export async function GET(request: Request) {
         .limit(1),
     ]);
 
+    const getError = (res: PromiseSettledResult<{ error: { message?: string } | null }>) => {
+      if (res.status === "rejected") return String(res.reason);
+      if (res.value.error) return res.value.error.message || "Query failed";
+      return null;
+    };
+
     const forms = {
       health: {
         formName: "Health Insurance",
         tableName: "health_insurance_proposals",
         endpoint: "/api/admin/health-insurance-proposals",
         publicEndpoint: "/api/insurance/health-proposal",
-        count: healthRes.status === "fulfilled" ? healthRes.value.count || 0 : 0,
+        count: healthRes.status === "fulfilled" && !healthRes.value.error ? healthRes.value.count || 0 : 0,
         latestSubmission:
-          healthRes.status === "fulfilled" && healthRes.value.data?.[0]
+          healthRes.status === "fulfilled" && !healthRes.value.error && healthRes.value.data?.[0]
             ? {
                 id: healthRes.value.data[0].id,
                 name: healthRes.value.data[0].proposer_name,
@@ -52,16 +58,16 @@ export async function GET(request: Request) {
                 createdAt: healthRes.value.data[0].created_at,
               }
             : null,
-        error: healthRes.status === "rejected" ? String(healthRes.reason) : null,
+        error: getError(healthRes),
       },
       term: {
         formName: "Term / Life Insurance",
         tableName: "life_insurance_proposals",
         endpoint: "/api/admin/term-insurance-proposals",
         publicEndpoint: "/api/insurance/life-proposal",
-        count: lifeRes.status === "fulfilled" ? lifeRes.value.count || 0 : 0,
+        count: lifeRes.status === "fulfilled" && !lifeRes.value.error ? lifeRes.value.count || 0 : 0,
         latestSubmission:
-          lifeRes.status === "fulfilled" && lifeRes.value.data?.[0]
+          lifeRes.status === "fulfilled" && !lifeRes.value.error && lifeRes.value.data?.[0]
             ? {
                 id: lifeRes.value.data[0].id,
                 name: lifeRes.value.data[0].full_name,
@@ -69,16 +75,16 @@ export async function GET(request: Request) {
                 createdAt: lifeRes.value.data[0].created_at,
               }
             : null,
-        error: lifeRes.status === "rejected" ? String(lifeRes.reason) : null,
+        error: getError(lifeRes),
       },
       mutual_funds: {
         formName: "Mutual Funds / BSE STAR",
         tableName: "bse_star_mf_accounts",
         endpoint: "/api/admin/mutual-fund-accounts",
         publicEndpoint: "/api/mutual-funds/account-opening",
-        count: mfRes.status === "fulfilled" ? mfRes.value.count || 0 : 0,
+        count: mfRes.status === "fulfilled" && !mfRes.value.error ? mfRes.value.count || 0 : 0,
         latestSubmission:
-          mfRes.status === "fulfilled" && mfRes.value.data?.[0]
+          mfRes.status === "fulfilled" && !mfRes.value.error && mfRes.value.data?.[0]
             ? {
                 id: mfRes.value.data[0].id,
                 name: mfRes.value.data[0].full_name,
@@ -86,16 +92,21 @@ export async function GET(request: Request) {
                 createdAt: mfRes.value.data[0].created_at,
               }
             : null,
-        error: mfRes.status === "rejected" ? String(mfRes.reason) : null,
+        error: getError(mfRes),
       },
       program_participants: {
         formName: "Seminar Program Participants",
         tableName: "program_participants",
         endpoint: "/api/admin/program-participants",
         publicEndpoint: "/api/program/submit",
-        count: participantsRes.status === "fulfilled" ? participantsRes.value.count || 0 : 0,
+        count:
+          participantsRes.status === "fulfilled" && !participantsRes.value.error
+            ? participantsRes.value.count || 0
+            : 0,
         latestSubmission:
-          participantsRes.status === "fulfilled" && participantsRes.value.data?.[0]
+          participantsRes.status === "fulfilled" &&
+          !participantsRes.value.error &&
+          participantsRes.value.data?.[0]
             ? {
                 id: participantsRes.value.data[0].id,
                 name: participantsRes.value.data[0].name,
@@ -103,7 +114,7 @@ export async function GET(request: Request) {
                 createdAt: participantsRes.value.data[0].created_at,
               }
             : null,
-        error: participantsRes.status === "rejected" ? String(participantsRes.reason) : null,
+        error: getError(participantsRes),
       },
     };
 

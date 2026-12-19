@@ -47,6 +47,7 @@ export interface StorageMetrics {
       auditLogs: number;
       otpRequests: number;
       verifiedSessions: number;
+      formSubmissions?: number;
       totalRows: number;
     };
   };
@@ -126,6 +127,7 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
   // Storage Metrics State
   const [storageMetrics, setStorageMetrics] = useState<StorageMetrics | null>(null);
   const [isLoadingMetrics, setIsLoadingMetrics] = useState(false);
+  const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "live" | "error">("connecting");
 
   // Feedback Toast
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
@@ -265,6 +267,7 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
         const res = await fetch(`/api/admin/storage/metrics/${fresh ? "?fresh=true" : ""}`, {
           headers: getAuthHeaders(),
           credentials: "include",
+          cache: "no-store",
         });
 
         if (res.status === 401) {
@@ -298,6 +301,7 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
       const res = await fetch("/api/admin/forms/", {
         headers: getAuthHeaders(),
         credentials: "include",
+        cache: "no-store",
       });
 
       if (res.status === 401) {
@@ -343,27 +347,34 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
   useEffect(() => {
     if (!authToken) return;
 
+    setRealtimeStatus("connecting");
+    const refreshFormsAndMetrics = () => {
+      fetchBadgeCounts();
+      fetchStorageMetrics(true);
+    };
+
     const channel = supabaseBrowser
       .channel("realtime-dashboard-badges")
-      .on("postgres_changes", { event: "*", schema: "public", table: "health_insurance_proposals" }, () =>
-        fetchBadgeCounts()
-      )
-      .on("postgres_changes", { event: "*", schema: "public", table: "life_insurance_proposals" }, () =>
-        fetchBadgeCounts()
-      )
-      .on("postgres_changes", { event: "*", schema: "public", table: "bse_star_mf_accounts" }, () =>
-        fetchBadgeCounts()
-      )
-      .on("postgres_changes", { event: "*", schema: "public", table: "program_participants" }, () =>
-        fetchBadgeCounts()
-      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "health_insurance_proposals" }, refreshFormsAndMetrics)
+      .on("postgres_changes", { event: "*", schema: "public", table: "life_insurance_proposals" }, refreshFormsAndMetrics)
+      .on("postgres_changes", { event: "*", schema: "public", table: "bse_star_mf_accounts" }, refreshFormsAndMetrics)
+      .on("postgres_changes", { event: "*", schema: "public", table: "program_participants" }, refreshFormsAndMetrics)
       .on("postgres_changes", { event: "*", schema: "public", table: "clients" }, () =>
         fetchStorageMetrics(true)
       )
       .on("postgres_changes", { event: "*", schema: "public", table: "documents" }, () =>
         fetchStorageMetrics(true)
       )
-      .subscribe();
+      .on("postgres_changes", { event: "*", schema: "public", table: "audit_logs" }, () =>
+        fetchStorageMetrics(true)
+      )
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          setRealtimeStatus("live");
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          setRealtimeStatus("error");
+        }
+      });
 
     return () => {
       supabaseBrowser.removeChannel(channel);
@@ -412,6 +423,7 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
         }}
         isMobileOpen={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        realtimeStatus={realtimeStatus}
       />
 
       <div className="flex-1 min-w-0 flex flex-col">
