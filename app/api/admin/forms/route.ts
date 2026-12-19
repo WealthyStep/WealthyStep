@@ -4,16 +4,6 @@ import { supabaseServer } from "@/lib/supabase-server";
 
 export const dynamic = "force-dynamic";
 
-function isMissingTableError(error: { code?: string; message?: string } | null | undefined) {
-  if (!error) return false;
-  return (
-    error.code === "PGRST205" ||
-    error.code === "42P01" ||
-    Boolean(error.message?.includes("schema cache")) ||
-    Boolean(error.message?.includes("does not exist"))
-  );
-}
-
 async function queryAuditFallback(actions: string[], nameKeys: string[]) {
   const { data, count, error } = await supabaseServer
     .from("audit_logs")
@@ -86,19 +76,19 @@ export async function GET(request: Request) {
     };
 
     const [healthFallback, lifeFallback, mfFallback, participantsFallback] = await Promise.all([
-      healthRes.status === "fulfilled" && isMissingTableError(healthRes.value.error)
+      healthRes.status === "rejected" || healthRes.value.error
         ? queryAuditFallback(["HEALTH_INSURANCE_PROPOSAL"], ["proposerName", "proposer_name"])
         : Promise.resolve(null),
-      lifeRes.status === "fulfilled" && isMissingTableError(lifeRes.value.error)
+      lifeRes.status === "rejected" || lifeRes.value.error
         ? queryAuditFallback(["LIFE_INSURANCE_PROPOSAL_SUBMITTED"], ["fullName", "full_name"])
         : Promise.resolve(null),
-      mfRes.status === "fulfilled" && isMissingTableError(mfRes.value.error)
+      mfRes.status === "rejected" || mfRes.value.error
         ? queryAuditFallback(
             ["MUTUAL_FUNDS_ACCOUNT_SUBMITTED", "BSE_STAR_MF_APPLICATION_SUBMITTED"],
             ["fullName", "full_name"]
           )
         : Promise.resolve(null),
-      participantsRes.status === "fulfilled" && isMissingTableError(participantsRes.value.error)
+      participantsRes.status === "rejected" || participantsRes.value.error
         ? queryAuditFallback(["PARTICIPANT_SUBMISSION"], ["name"])
         : Promise.resolve(null),
     ]);
@@ -202,12 +192,19 @@ export async function GET(request: Request) {
       forms.mutual_funds.count +
       forms.program_participants.count;
 
-    return NextResponse.json({
-      success: true,
-      timestamp: new Date().toISOString(),
-      totalSubmissions,
-      forms,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        timestamp: new Date().toISOString(),
+        totalSubmissions,
+        forms,
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        },
+      }
+    );
   } catch (err: any) {
     console.error("Error in GET /api/admin/forms:", err);
     return NextResponse.json(

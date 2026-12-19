@@ -3,6 +3,8 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { supabaseServer } from "@/lib/supabase-server";
 import { getB2StorageMetrics } from "@/lib/b2";
 
+export const dynamic = "force-dynamic";
+
 let cachedMetricsPayload: { payload: any; expiresAt: number } | null = null;
 const METRICS_CACHE_TTL_MS = 30 * 1000; // 30 seconds
 

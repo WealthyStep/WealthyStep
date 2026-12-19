@@ -24,4 +24,7 @@ export const supabaseServer = createClient(supabaseUrl, supabaseServiceRoleKey, 
     persistSession: false,
     autoRefreshToken: false,
   },
+  global: {
+    fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }),
+  },
 });
