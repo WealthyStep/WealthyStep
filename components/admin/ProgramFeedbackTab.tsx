@@ -97,6 +97,45 @@ const STATUS_COLOR_MAP: Record<string, { bg: string; text: string; border: strin
   Closed: { bg: "bg-rose-50", text: "text-rose-700", border: "border-rose-200" },
 };
 
+function buildParticipantWhatsAppUrl(name: string, mobile: string): string {
+  const cleanPhone = normalizeMobile(mobile);
+  const safeName = (name || "there").trim();
+  const message = [
+    `Hi *${safeName}*, 👋`,
+    "",
+    "*Thank You for Being Part of Wealthy Step™!*",
+    "",
+    "We truly appreciate your interest in taking control of your financial journey.",
+    "",
+    "───────────────",
+    "",
+    "*What's Next?*",
+    "",
+    "*Step 1: Let's Connect!*",
+    "",
+    "Let's schedule a one-on-one discussion at your convenience. You can choose to meet:",
+    "",
+    "• 🏢 At our office",
+    "• 🏠 At your home",
+    "• 💻 Online (Virtual Meeting)",
+    "",
+    "*Step 2: Make It a Family Conversation*",
+    "",
+    "You are welcome to include your spouse in the discussion. After all, financial decisions are best made together!",
+    "",
+    "*Step 3: Prior Appointment*",
+    "",
+    "Please coordinate with us and mutually agree on a convenient date and time before the meeting.",
+    "",
+    "*Your Financial Journey Starts with One Small Step!*",
+    "",
+    "*Wealthy Step™*",
+    "_LEGACY THROUGH MINDFUL STEPS_",
+  ].join("\n");
+
+  return `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(message)}`;
+}
+
 export function ProgramFeedbackTab({
   authToken,
   handleSessionExpired,
@@ -966,9 +1005,7 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
                           </a>
                           {/* WhatsApp Shortcut */}
                           <a
-                            href={`https://wa.me/91${cleanPhone}?text=Hi%20${encodeURIComponent(
-                              p.name
-                            )},%20thank%20you%20for%20attending%20the%20Wealthy%20Step%20Financial%20Freedom%20Awareness%20Program!`}
+                            href={buildParticipantWhatsAppUrl(p.name, p.mobile)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="p-1 rounded-md bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition-colors"
@@ -1377,9 +1414,7 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
 
             <div className="flex items-center justify-between pt-3 border-t border-gray-100">
               <a
-                href={`https://wa.me/91${viewingParticipant.mobile}?text=Hi%20${encodeURIComponent(
-                  viewingParticipant.name
-                )},%20this%20is%20from%20Wealthy%20Step.`}
+                href={buildParticipantWhatsAppUrl(viewingParticipant.name, viewingParticipant.mobile)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs"
