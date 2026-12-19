@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import { CheckCircle2, AlertCircle, RefreshCw, X } from "lucide-react";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
@@ -89,11 +89,28 @@ const TAB_ROUTES: Record<AdminTab, string> = {
   audit: "/admin/dashboard/audit-logs/",
 };
 
-export function AdminDashboardView({ initialTab = "overview" }: { initialTab?: AdminTab }) {
+function resolveTabFromPathname(pathname: string | null): AdminTab {
+  if (!pathname) return "overview";
+  const normalized = pathname.endsWith("/") ? pathname : `${pathname}/`;
+  for (const [tab, route] of Object.entries(TAB_ROUTES) as Array<[AdminTab, string]>) {
+    if (tab !== "overview" && normalized.startsWith(route)) {
+      return tab;
+    }
+  }
+  return "overview";
+}
+
+export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [adminUser, setAdminUser] = useState<any>(null);
   const [authToken, setAuthToken] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
+  const [activeTab, setActiveTab] = useState<AdminTab>(
+    () => initialTab || resolveTabFromPathname(pathname)
+  );
+  const [visitedTabs, setVisitedTabs] = useState<Set<AdminTab>>(
+    () => new Set([initialTab || resolveTabFromPathname(pathname)])
+  );
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   // Metric & Badge Counts
@@ -114,20 +131,39 @@ export function AdminDashboardView({ initialTab = "overview" }: { initialTab?: A
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   useEffect(() => {
-    setActiveTab(initialTab);
-  }, [initialTab]);
+    const resolved = initialTab || resolveTabFromPathname(pathname);
+    setActiveTab(resolved);
+    setVisitedTabs((prev) => {
+      if (prev.has(resolved)) return prev;
+      const next = new Set(prev);
+      next.add(resolved);
+      return next;
+    });
+  }, [initialTab, pathname]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const tabParam = new URLSearchParams(window.location.search).get("tab") as AdminTab | null;
     if (tabParam && tabParam in TAB_ROUTES) {
       setActiveTab(tabParam);
+      setVisitedTabs((prev) => {
+        if (prev.has(tabParam)) return prev;
+        const next = new Set(prev);
+        next.add(tabParam);
+        return next;
+      });
     }
   }, []);
 
   const handleTabSelect = useCallback(
     (tab: AdminTab) => {
       setActiveTab(tab);
+      setVisitedTabs((prev) => {
+        if (prev.has(tab)) return prev;
+        const next = new Set(prev);
+        next.add(tab);
+        return next;
+      });
       router.push(TAB_ROUTES[tab], { scroll: false });
     },
     [router]
@@ -418,76 +454,90 @@ export function AdminDashboardView({ initialTab = "overview" }: { initialTab?: A
             </div>
           )}
 
-          {activeTab === "overview" && (
-            <DashboardOverviewTab
-              clientsCount={clientsCount}
-              totalDocumentsCount={totalDocumentsCount}
-              storageMetrics={storageMetrics}
-              formsSummary={formsSummary}
-              counts={{
-                proposals: proposalsCount,
-                lifeInsurance: lifeInsuranceCount,
-                bseStar: bseStarCount,
-                feedback: feedbackCount,
-              }}
-              onNavigate={handleTabSelect}
-            />
+          {visitedTabs.has("overview") && (
+            <div className={activeTab === "overview" ? "block" : "hidden"}>
+              <DashboardOverviewTab
+                clientsCount={clientsCount}
+                totalDocumentsCount={totalDocumentsCount}
+                storageMetrics={storageMetrics}
+                formsSummary={formsSummary}
+                counts={{
+                  proposals: proposalsCount,
+                  lifeInsurance: lifeInsuranceCount,
+                  bseStar: bseStarCount,
+                  feedback: feedbackCount,
+                }}
+                onNavigate={handleTabSelect}
+              />
+            </div>
           )}
 
-          {activeTab === "clients" && (
-            <ClientVaultTab
-              authToken={authToken}
-              handleSessionExpired={handleSessionExpired}
-              showFeedback={showFeedback}
-              onSummaryChange={handleClientSummaryChange}
-              onStorageChanged={() => fetchStorageMetrics(true)}
-              refreshSignal={clientRefreshSignal}
-            />
+          {visitedTabs.has("clients") && (
+            <div className={activeTab === "clients" ? "block" : "hidden"}>
+              <ClientVaultTab
+                authToken={authToken}
+                handleSessionExpired={handleSessionExpired}
+                showFeedback={showFeedback}
+                onSummaryChange={handleClientSummaryChange}
+                onStorageChanged={() => fetchStorageMetrics(true)}
+                refreshSignal={clientRefreshSignal}
+              />
+            </div>
           )}
 
-          {activeTab === "proposals" && (
-            <HealthInsuranceProposalsTab
-              authToken={authToken}
-              handleSessionExpired={handleSessionExpired}
-              showFeedback={showFeedback}
-              onTotalCountChange={setProposalsCount}
-            />
+          {visitedTabs.has("proposals") && (
+            <div className={activeTab === "proposals" ? "block" : "hidden"}>
+              <HealthInsuranceProposalsTab
+                authToken={authToken}
+                handleSessionExpired={handleSessionExpired}
+                showFeedback={showFeedback}
+                onTotalCountChange={setProposalsCount}
+              />
+            </div>
           )}
 
-          {activeTab === "life-insurance" && (
-            <LifeInsuranceProposalsTab
-              authToken={authToken}
-              handleSessionExpired={handleSessionExpired}
-              showFeedback={showFeedback}
-              onTotalCountChange={setLifeInsuranceCount}
-            />
+          {visitedTabs.has("life-insurance") && (
+            <div className={activeTab === "life-insurance" ? "block" : "hidden"}>
+              <LifeInsuranceProposalsTab
+                authToken={authToken}
+                handleSessionExpired={handleSessionExpired}
+                showFeedback={showFeedback}
+                onTotalCountChange={setLifeInsuranceCount}
+              />
+            </div>
           )}
 
-          {activeTab === "bse-star" && (
-            <BseStarAccountsTab
-              authToken={authToken}
-              handleSessionExpired={handleSessionExpired}
-              showFeedback={showFeedback}
-              onTotalCountChange={setBseStarCount}
-            />
+          {visitedTabs.has("bse-star") && (
+            <div className={activeTab === "bse-star" ? "block" : "hidden"}>
+              <BseStarAccountsTab
+                authToken={authToken}
+                handleSessionExpired={handleSessionExpired}
+                showFeedback={showFeedback}
+                onTotalCountChange={setBseStarCount}
+              />
+            </div>
           )}
 
-          {activeTab === "feedback" && (
-            <ProgramFeedbackTab
-              authToken={authToken}
-              handleSessionExpired={handleSessionExpired}
-              showFeedback={showFeedback}
-              onTotalCountChange={setFeedbackCount}
-            />
+          {visitedTabs.has("feedback") && (
+            <div className={activeTab === "feedback" ? "block" : "hidden"}>
+              <ProgramFeedbackTab
+                authToken={authToken}
+                handleSessionExpired={handleSessionExpired}
+                showFeedback={showFeedback}
+                onTotalCountChange={setFeedbackCount}
+              />
+            </div>
           )}
 
-          {activeTab === "audit" && (
-            <AuditLogsTab
-              authToken={authToken}
-              handleSessionExpired={handleSessionExpired}
-              showFeedback={showFeedback}
-              onStorageChanged={() => fetchStorageMetrics(true)}
-            />
+          {visitedTabs.has("audit") && (
+            <div className={activeTab === "audit" ? "block" : "hidden"}>
+              <AuditLogsTab
+                authToken={authToken}
+                handleSessionExpired={handleSessionExpired}
+                showFeedback={showFeedback}
+                onStorageChanged={() => fetchStorageMetrics(true)}
+              />
+            </div>
           )}
         </main>
       </div>
