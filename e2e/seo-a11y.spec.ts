@@ -47,8 +47,10 @@ test.describe("WealthyStep Production E2E, SEO & Accessibility Suite", () => {
   });
 
   test("Specialised Health Cover anchor exists on Retail Insurance", async ({ page }) => {
-    await page.goto("/services/insurance/retail-insurance/#specialised-health", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("#specialised-health")).toBeVisible();
+    await page.goto("/services/insurance/retail-insurance/#specialised-health", { waitUntil: "networkidle" });
+    const section = page.locator("#specialised-health");
+    await expect(section).toHaveCount(1);
+    await expect(section).toBeVisible();
   });
 
   test("Goal Calculators render and compute SIP output interactively", async ({ page }) => {

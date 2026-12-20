@@ -7,7 +7,7 @@ export const SITE_CONFIG = {
   name: "Wealthy Step",
   legalName: "LTM Ventures India LLP",
   arn: "ARN-322891",
-  siteUrl: (process.env.NEXT_PUBLIC_SITE_URL || "https://www.wealthystep.com").replace(/\/+$/, ""),
+  siteUrl: (process.env.NEXT_PUBLIC_SITE_URL || "https://wealthystep.com").replace(/\/+$/, ""),
   defaultTitle: "Wealthy Step | AMFI Registered Mutual Fund Distributor",
   defaultDescription:
     "Wealthy Step is an AMFI Registered Mutual Fund Distributor (ARN-322891) in Hyderabad, Telangana — providing goal-based mutual fund investments, insurance solutions, and NRI investment support across India.",
