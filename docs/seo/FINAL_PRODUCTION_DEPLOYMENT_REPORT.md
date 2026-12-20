@@ -38,7 +38,14 @@
 | **Moderate** | `7` | `6` | **`0`** |
 | **Total Production Vulnerabilities** | `10` | `8` | **`0`** |
 
-*(Note: `npm` printed a deprecation notice that `@cj-tech-master/excelts` has a newer successor package `documonster`; `excelts@10.2.0` has 0 advisories and passes all `.xlsx` generation/parsing regression tests.)*
+*(Note: `npm` printed a deprecation notice that `@cj-tech-master/excelts` has a newer successor package `documonster`; `excelts@10.2.0` has 0 advisories, zero dependencies, and passes all `.xlsx` generation/parsing regression tests.)*
+
+### Package Trustworthiness & Supply-Chain Verification (`@cj-tech-master/excelts@10.2.0`)
+- **`exceljs` Removed:** `npm ls exceljs` returns empty (exit `1`) — `exceljs` is completely absent from the production dependency tree.
+- **Publisher & Source:** Published by `cjnoname <powerful_j@outlook.com>`, MIT license, public source repo `https://github.com/cjnoname/excelts.git`, verified npm `dist.signatures` ECDSA signature.
+- **Dependencies & Install Scripts:** `dependencies: undefined` (zero runtime dependencies); zero `preinstall` / `install` / `postinstall` lifecycle scripts.
+- **Network / Telemetry Scan:** Source scan of `node_modules/@cj-tech-master/excelts` found zero telemetry or external data transmission calls (only OpenXML namespace URIs and optional remote-zip helpers not used by `Workbook`).
+- **Functional & Security Isolation:** Browser-only lazy `import("@cj-tech-master/excelts")` inside admin-authenticated [lib/admin-excel-export.ts](../../lib/admin-excel-export.ts), with `neutralizeFormulaString()` and passing `.xlsx` round-trip tests in [lib/__tests__/excel-export.test.ts](../../lib/__tests__/excel-export.test.ts). *(Owner manual check recommended: download one `.xlsx` from the protected Preview admin panel and open it in Microsoft Excel.)*
 
 ---
 
@@ -69,7 +76,7 @@
 
 ## 4. Vercel Preview, Remaining Owner Blockers & Recommendation
 
-- **Preview Deployment Status:** **`success`** — Vercel GitHub integration automatically built and deployed `cae40b6` to **`https://wealthy-step-bvovb7phm-ws-4319.vercel.app`** (Deployment ID `8703457050`). Ensure **Vercel Deployment Protection** is enabled so the preview URL is not publicly indexed, and confirm Preview `NEXT_PUBLIC_SITE_URL` / test env vars.
+- **Preview Deployment Status:** **`success`** — Vercel GitHub integration automatically built and deployed `cae40b6` to **`https://wealthy-step-bvovb7phm-ws-4319.vercel.app`** (Deployment ID `8703457050`). Live probe confirmed **`HTTP 302`** (Vercel Authentication / Deployment Protection active) and **`X-Robots-Tag: noindex`** (not publicly indexable). Because Vercel Auth protects the preview, interactive verification of the 6 verticals, calculators, test-data enquiry forms, admin login, and `.xlsx` export in Microsoft Excel requires owner sign-in.
 - **Remaining Owner-Controlled Blockers Before Merging `main` & Deploying to Production:**
   1. **Verify Vercel Preview Deployment** across all 6 business verticals, calculators, enquiry forms (test data), and admin auth.
   2. **Confirm Financial Regulatory Disclosures:** `AMFI ARN-322891`, `LTM Ventures India LLP`, Mutual Funds, SIF, IRDAI, IFSCA/GIFT City, EMD, Performance Guarantee, Workers' Compensation, and Specialised Health Cover.
