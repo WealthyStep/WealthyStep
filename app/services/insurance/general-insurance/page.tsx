@@ -6,6 +6,7 @@ import { ServiceHero } from "@/components/services/ServiceHero";
 import { ServiceFaq } from "@/components/services/ServiceFaq";
 import { ServiceCta } from "@/components/services/ServiceCta";
 import { constructMetadata } from "@/lib/seo";
+import { JsonLd, getBreadcrumbSchema, getServiceSchema } from "@/components/seo/json-ld";
 
 export const metadata: Metadata = constructMetadata({
   path: "/services/insurance/general-insurance/",
@@ -43,6 +44,21 @@ const faqs = [
 export default function GeneralInsurancePage() {
   return (
     <>
+      <JsonLd
+        data={[
+          getServiceSchema({
+            name: "Motor & Travel General Insurance",
+            description:
+              "Car insurance, two-wheeler insurance, and domestic & international travel insurance solutions in Hyderabad and across India.",
+            path: "/services/insurance/general-insurance/",
+            serviceType: "Motor & Travel Insurance",
+          }),
+          getBreadcrumbSchema([
+            { name: "Home", path: "/" },
+            { name: "General Insurance", path: "/services/insurance/general-insurance/" },
+          ]),
+        ]}
+      />
       <ServiceHero
         badge="General Insurance Solutions"
         badgeIcon={Car}

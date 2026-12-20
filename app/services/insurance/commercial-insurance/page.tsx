@@ -5,6 +5,7 @@ import { ServiceHero } from "@/components/services/ServiceHero";
 import { ServiceFaq } from "@/components/services/ServiceFaq";
 import { ServiceCta } from "@/components/services/ServiceCta";
 import { constructMetadata } from "@/lib/seo";
+import { JsonLd, getBreadcrumbSchema, getServiceSchema } from "@/components/seo/json-ld";
 
 export const metadata: Metadata = constructMetadata({
   path: "/services/insurance/commercial-insurance/",
@@ -33,6 +34,11 @@ const faqs = [
       "WC insurance covers an employer's statutory liability under the Employee's Compensation Act, 1923, for workplace injury, occupational disease, or fatal accidents."
   },
   {
+    question: "How is an Insurance Surety Bond different from a Bank Guarantee?",
+    answer:
+      "A Bank Guarantee is issued by a bank and typically requires margin money or collateral credit limits. An Insurance Surety Bond (such as EMD or Performance Surety) is underwritten by an IRDAI-registered general insurer based on financial evaluation, without being a bank credit facility; acceptance depends on the tender authority and insurer underwriting."
+  },
+  {
     question: "Who underwrites commercial guarantees and policies?",
     answer:
       "All surety guarantees and commercial liability policies are underwritten by IRDAI-registered general insurance companies following financial evaluation."
@@ -42,6 +48,21 @@ const faqs = [
 export default function CommercialInsurancePage() {
   return (
     <>
+      <JsonLd
+        data={[
+          getServiceSchema({
+            name: "Commercial Insurance & Surety Guarantees (EMD, PG, WC)",
+            description:
+              "EMD Surety Guarantees, Performance Guarantees (PG), and Workers' Compensation (WC) insurance solutions for contractors and businesses.",
+            path: "/services/insurance/commercial-insurance/",
+            serviceType: "Commercial Insurance & Surety Bonds",
+          }),
+          getBreadcrumbSchema([
+            { name: "Home", path: "/" },
+            { name: "Commercial Insurance", path: "/services/insurance/commercial-insurance/" },
+          ]),
+        ]}
+      />
       <ServiceHero
         badge="Commercial &amp; Contractual Solutions"
         badgeIcon={Building2}

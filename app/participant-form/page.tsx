@@ -128,16 +128,18 @@ export default function ParticipantFormPage() {
   const [isClientReady, setIsClientReady] = useState(false);
 
   useEffect(() => {
-    setIsClientReady(true);
-    setSessionDate(getFormattedTodayDate());
+    queueMicrotask(() => {
+      setIsClientReady(true);
+      setSessionDate(getFormattedTodayDate());
 
-    if (typeof window !== "undefined") {
-      const liveKey =
-        process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ||
-        process.env.NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY ||
-        "0x4AAAAAAErV96vDrW-3FJQ6";
-      setTurnstileSiteKey(liveKey);
-    }
+      if (typeof window !== "undefined") {
+        const liveKey =
+          process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ||
+          process.env.NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY ||
+          "0x4AAAAAAErV96vDrW-3FJQ6";
+        setTurnstileSiteKey(liveKey);
+      }
+    });
   }, []);
 
   // Validation & UI State

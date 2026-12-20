@@ -119,7 +119,7 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
     if (typeof window === "undefined") return;
     const saved = localStorage.getItem("ws_admin_sidebar_open");
     if (saved === "false") {
-      setIsDesktopSidebarOpen(false);
+      queueMicrotask(() => setIsDesktopSidebarOpen(false));
     }
   }, []);
 
@@ -154,12 +154,14 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
 
   useEffect(() => {
     const resolved = initialTab || resolveTabFromPathname(pathname);
-    setActiveTab(resolved);
-    setVisitedTabs((prev) => {
-      if (prev.has(resolved)) return prev;
-      const next = new Set(prev);
-      next.add(resolved);
-      return next;
+    queueMicrotask(() => {
+      setActiveTab(resolved);
+      setVisitedTabs((prev) => {
+        if (prev.has(resolved)) return prev;
+        const next = new Set(prev);
+        next.add(resolved);
+        return next;
+      });
     });
   }, [initialTab, pathname]);
 
@@ -167,12 +169,14 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
     if (typeof window === "undefined") return;
     const tabParam = new URLSearchParams(window.location.search).get("tab") as AdminTab | null;
     if (tabParam && tabParam in TAB_ROUTES) {
-      setActiveTab(tabParam);
-      setVisitedTabs((prev) => {
-        if (prev.has(tabParam)) return prev;
-        const next = new Set(prev);
-        next.add(tabParam);
-        return next;
+      queueMicrotask(() => {
+        setActiveTab(tabParam);
+        setVisitedTabs((prev) => {
+          if (prev.has(tabParam)) return prev;
+          const next = new Set(prev);
+          next.add(tabParam);
+          return next;
+        });
       });
     }
   }, []);
@@ -200,27 +204,29 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
     if (typeof window !== "undefined") {
       localStorage.removeItem("ws_admin_session");
       document.cookie = "sb-access-token=; path=/; max-age=0";
-      window.location.href = "/admin/login/";
+      router.replace("/admin/login/");
     }
-  }, []);
+  }, [router]);
 
   // Hydrate cached dashboard counts immediately on refresh to prevent 0-flash
   useEffect(() => {
     if (typeof window === "undefined") return;
-    try {
-      const cachedRaw = sessionStorage.getItem("ws_admin_dashboard_cache");
-      if (!cachedRaw) return;
-      const cached = JSON.parse(cachedRaw);
-      if (typeof cached.clientsCount === "number") setClientsCount(cached.clientsCount);
-      if (typeof cached.totalDocumentsCount === "number") setTotalDocumentsCount(cached.totalDocumentsCount);
-      if (typeof cached.proposalsCount === "number") setProposalsCount(cached.proposalsCount);
-      if (typeof cached.lifeInsuranceCount === "number") setLifeInsuranceCount(cached.lifeInsuranceCount);
-      if (typeof cached.bseStarCount === "number") setBseStarCount(cached.bseStarCount);
-      if (typeof cached.feedbackCount === "number") setFeedbackCount(cached.feedbackCount);
-      if (cached.formsSummary) setFormsSummary(cached.formsSummary);
-      if (cached.storageMetrics) setStorageMetrics(cached.storageMetrics);
-      setIsLoadingCounts(false);
-    } catch {}
+    queueMicrotask(() => {
+      try {
+        const cachedRaw = sessionStorage.getItem("ws_admin_dashboard_cache");
+        if (!cachedRaw) return;
+        const cached = JSON.parse(cachedRaw);
+        if (typeof cached.clientsCount === "number") setClientsCount(cached.clientsCount);
+        if (typeof cached.totalDocumentsCount === "number") setTotalDocumentsCount(cached.totalDocumentsCount);
+        if (typeof cached.proposalsCount === "number") setProposalsCount(cached.proposalsCount);
+        if (typeof cached.lifeInsuranceCount === "number") setLifeInsuranceCount(cached.lifeInsuranceCount);
+        if (typeof cached.bseStarCount === "number") setBseStarCount(cached.bseStarCount);
+        if (typeof cached.feedbackCount === "number") setFeedbackCount(cached.feedbackCount);
+        if (cached.formsSummary) setFormsSummary(cached.formsSummary);
+        if (cached.storageMetrics) setStorageMetrics(cached.storageMetrics);
+        setIsLoadingCounts(false);
+      } catch {}
+    });
   }, []);
 
   // Persist latest dashboard snapshot to sessionStorage
@@ -367,47 +373,48 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
   const fetchBadgeCounts = useCallback(
     async (retryOnFail: boolean = true) => {
       if (!authToken) return;
-      try {
-        const res = await fetch("/api/admin/forms/", {
-          headers: getAuthHeaders(),
-          credentials: "include",
-          cache: "no-store",
-        });
+      for (let attempt = 0; attempt <= (retryOnFail ? 1 : 0); attempt++) {
+        try {
+          if (attempt > 0) {
+            await new Promise((r) => setTimeout(r, 600));
+          }
+          const res = await fetch("/api/admin/forms/", {
+            headers: getAuthHeaders(),
+            credentials: "include",
+            cache: "no-store",
+          });
 
-        if (res.status === 401) {
-          handleSessionExpired();
-          return;
-        }
+          if (res.status === 401) {
+            handleSessionExpired();
+            return;
+          }
 
-        if (!res.ok) {
-          if (retryOnFail) {
-            setTimeout(() => fetchBadgeCounts(false), 600);
+          if (!res.ok) {
+            continue;
           }
-          return;
-        }
-        const data = await res.json();
-        if (data?.forms) {
-          setRealtimeStatus((prev) => (prev === "error" ? prev : "live"));
-          setFormsSummary(data.forms);
-          if (typeof data.forms.health?.count === "number") {
-            setProposalsCount(data.forms.health.count);
+          const data = await res.json();
+          if (data?.forms) {
+            setRealtimeStatus((prev) => (prev === "error" ? prev : "live"));
+            setFormsSummary(data.forms);
+            if (typeof data.forms.health?.count === "number") {
+              setProposalsCount(data.forms.health.count);
+            }
+            if (typeof data.forms.term?.count === "number") {
+              setLifeInsuranceCount(data.forms.term.count);
+            }
+            if (typeof data.forms.mutual_funds?.count === "number") {
+              setBseStarCount(data.forms.mutual_funds.count);
+            }
+            if (typeof data.forms.program_participants?.count === "number") {
+              setFeedbackCount(data.forms.program_participants.count);
+            }
+            setIsLoadingCounts(false);
+            return;
           }
-          if (typeof data.forms.term?.count === "number") {
-            setLifeInsuranceCount(data.forms.term.count);
+        } catch {
+          if (attempt === (retryOnFail ? 1 : 0)) {
+            setIsLoadingCounts(false);
           }
-          if (typeof data.forms.mutual_funds?.count === "number") {
-            setBseStarCount(data.forms.mutual_funds.count);
-          }
-          if (typeof data.forms.program_participants?.count === "number") {
-            setFeedbackCount(data.forms.program_participants.count);
-          }
-          setIsLoadingCounts(false);
-        }
-      } catch {
-        if (retryOnFail) {
-          setTimeout(() => fetchBadgeCounts(false), 600);
-        } else {
-          setIsLoadingCounts(false);
         }
       }
     },
@@ -416,13 +423,17 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
 
   useEffect(() => {
     if (authToken) {
-      fetchBadgeCounts();
+      queueMicrotask(() => {
+        void fetchBadgeCounts();
+      });
     }
   }, [authToken, fetchBadgeCounts]);
 
   useEffect(() => {
     if (authToken && activeTab === "overview" && !storageMetrics) {
-      fetchStorageMetrics();
+      queueMicrotask(() => {
+        void fetchStorageMetrics();
+      });
     }
   }, [authToken, activeTab, storageMetrics, fetchStorageMetrics]);
 

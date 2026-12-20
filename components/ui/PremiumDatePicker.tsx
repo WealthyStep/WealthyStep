@@ -115,36 +115,41 @@ export function PremiumDatePicker({
 
   // Sync external value changes
   useEffect(() => {
-    setInputText(formatToDDMMYYYY(value));
-    if (value) {
-      const d = new Date(value);
-      if (!isNaN(d.getTime())) {
-        setViewYear(d.getFullYear());
-        setViewMonth(d.getMonth());
-        setDecadeStart(Math.floor(d.getFullYear() / 12) * 12);
+    queueMicrotask(() => {
+      setInputText(formatToDDMMYYYY(value));
+      if (value) {
+        const d = new Date(value);
+        if (!isNaN(d.getTime())) {
+          setViewYear(d.getFullYear());
+          setViewMonth(d.getMonth());
+          setDecadeStart(Math.floor(d.getFullYear() / 12) * 12);
+        }
       }
-    }
+    });
   }, [value]);
 
   // Reset view mode to days whenever opened
   useEffect(() => {
     if (isOpen) {
-      setViewMode("days");
+      queueMicrotask(() => setViewMode("days"));
     }
   }, [isOpen]);
 
   // Smart upward/downward positioning for non-inline mode
   useEffect(() => {
     if (isOpen && containerRef.current && !isInline) {
-      if (placement === "top") {
-        setOpenUpwards(true);
-      } else if (placement === "bottom") {
-        setOpenUpwards(false);
-      } else {
-        const rect = containerRef.current.getBoundingClientRect();
-        const spaceBelow = window.innerHeight - rect.bottom;
-        setOpenUpwards(spaceBelow < 360 && rect.top > 360);
-      }
+      queueMicrotask(() => {
+        if (!containerRef.current) return;
+        if (placement === "top") {
+          setOpenUpwards(true);
+        } else if (placement === "bottom") {
+          setOpenUpwards(false);
+        } else {
+          const rect = containerRef.current.getBoundingClientRect();
+          const spaceBelow = window.innerHeight - rect.bottom;
+          setOpenUpwards(spaceBelow < 360 && rect.top > 360);
+        }
+      });
     }
   }, [isOpen, placement, isInline]);
 

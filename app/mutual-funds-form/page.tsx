@@ -136,38 +136,39 @@ export default function BseStarMutualFundFormPage() {
 
   // 1. Restore draft on mount
   useEffect(() => {
-    setIsClientReady(true);
-    setIsOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
-
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
 
-    try {
-      const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.data) {
-          // Auto-sanitize Aadhaar if restored from old draft
-          if (parsed.data.aadharNumber && parsed.data.aadharNumber.length > 12) {
-            parsed.data.aadharNumber = parsed.data.aadharNumber.slice(0, 12);
+    queueMicrotask(() => {
+      setIsClientReady(true);
+      setIsOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
+      try {
+        const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed.data) {
+            // Auto-sanitize Aadhaar if restored from old draft
+            if (parsed.data.aadharNumber && parsed.data.aadharNumber.length > 12) {
+              parsed.data.aadharNumber = parsed.data.aadharNumber.slice(0, 12);
+            }
+            // Strip file stubs that lack base64 content so user doesn't submit empty file metadata
+            parsed.data.aadharFiles = (parsed.data.aadharFiles || []).filter((f: any) => Boolean(f?.base64));
+            parsed.data.panFiles = (parsed.data.panFiles || []).filter((f: any) => Boolean(f?.base64));
+            parsed.data.bankFiles = (parsed.data.bankFiles || []).filter((f: any) => Boolean(f?.base64));
+            setFormData((prev) => ({ ...prev, ...parsed.data }));
+            if (parsed.step && parsed.step >= 1 && parsed.step <= 5) {
+              setCurrentStep(parsed.step);
+            }
+            setIsRestoredFromDraft(true);
           }
-          // Strip file stubs that lack base64 content so user doesn't submit empty file metadata
-          parsed.data.aadharFiles = (parsed.data.aadharFiles || []).filter((f: any) => Boolean(f?.base64));
-          parsed.data.panFiles = (parsed.data.panFiles || []).filter((f: any) => Boolean(f?.base64));
-          parsed.data.bankFiles = (parsed.data.bankFiles || []).filter((f: any) => Boolean(f?.base64));
-          setFormData((prev) => ({ ...prev, ...parsed.data }));
-          if (parsed.step && parsed.step >= 1 && parsed.step <= 5) {
-            setCurrentStep(parsed.step);
-          }
-          setIsRestoredFromDraft(true);
         }
+      } catch (e) {
+        console.warn("Failed to read draft from localStorage:", e);
       }
-    } catch (e) {
-      console.warn("Failed to read draft from localStorage:", e);
-    }
+    });
 
     return () => {
       window.removeEventListener("online", handleOnline);

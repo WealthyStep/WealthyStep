@@ -1,6 +1,6 @@
 "use client";
 
-import ExcelJS from "exceljs";
+import type { Row } from "@cj-tech-master/excelts";
 
 export interface ExcelSection {
   title: string;
@@ -23,19 +23,28 @@ export interface ExportRecordExcelOptions {
   coveredKeys?: string[];
 }
 
+function neutralizeFormulaString(str: string): string {
+  if (/^[=+\-@\t\r]/.test(str) && str !== "—") {
+    return `'${str}`;
+  }
+  return str;
+}
+
 function formatCellValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (Array.isArray(value)) {
     if (value.length === 0) return "None";
-    return value
-      .map((item) => (typeof item === "object" && item !== null ? JSON.stringify(item) : String(item)))
-      .join(", ");
+    return neutralizeFormulaString(
+      value
+        .map((item) => (typeof item === "object" && item !== null ? JSON.stringify(item) : String(item)))
+        .join(", ")
+    );
   }
   if (typeof value === "object") {
-    return JSON.stringify(value);
+    return neutralizeFormulaString(JSON.stringify(value));
   }
-  return String(value);
+  return neutralizeFormulaString(String(value));
 }
 
 function sanitizeFilePart(input: string): string {
@@ -53,7 +62,7 @@ function formatKeyLabel(key: string): string {
     .replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
-function styleHeaderRow(row: ExcelJS.Row) {
+function styleHeaderRow(row: Row) {
   row.height = 24;
   row.eachCell((cell) => {
     cell.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
@@ -88,7 +97,8 @@ export async function exportRecordToExcel({
   if (isExportingExcel) return;
   isExportingExcel = true;
   try {
-  const workbook = new ExcelJS.Workbook();
+  const { Workbook } = await import("@cj-tech-master/excelts");
+  const workbook = new Workbook();
   workbook.creator = "Wealthy Step Admin";
   workbook.created = new Date();
 
@@ -204,7 +214,7 @@ export async function exportRecordToExcel({
   }
 
   const buffer = await workbook.xlsx.writeBuffer();
-  const blob = new Blob([buffer], {
+  const blob = new Blob([new Uint8Array(buffer)], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
   const url = URL.createObjectURL(blob);
@@ -240,7 +250,8 @@ export async function exportListToExcel({
   if (isExportingExcel) return;
   isExportingExcel = true;
   try {
-    const workbook = new ExcelJS.Workbook();
+    const { Workbook } = await import("@cj-tech-master/excelts");
+    const workbook = new Workbook();
     workbook.creator = "Wealthy Step Admin";
     workbook.created = new Date();
 
@@ -267,7 +278,7 @@ export async function exportListToExcel({
     });
 
     const buffer = await workbook.xlsx.writeBuffer();
-    const blob = new Blob([buffer], {
+    const blob = new Blob([new Uint8Array(buffer)], {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     });
     const url = URL.createObjectURL(blob);

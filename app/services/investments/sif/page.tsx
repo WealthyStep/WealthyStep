@@ -7,6 +7,7 @@ import { ServiceHero } from "@/components/services/ServiceHero";
 import { ServiceFaq } from "@/components/services/ServiceFaq";
 import { ServiceCta } from "@/components/services/ServiceCta";
 import { constructMetadata } from "@/lib/seo";
+import { JsonLd, getBreadcrumbSchema, getServiceSchema } from "@/components/seo/json-ld";
 
 export const metadata: Metadata = constructMetadata({
   path: "/services/investments/sif/",
@@ -49,6 +50,22 @@ const faqs = [
 export default function SifPage() {
   return (
     <>
+      <JsonLd
+        data={[
+          getServiceSchema({
+            name: "Specialized Investment Funds (SIF)",
+            description:
+              "Discover Specialized Investment Funds (SIF), an investment category within SEBI's mutual fund framework for strategy-specific mandates.",
+            path: "/services/investments/sif/",
+            serviceType: "Specialized Investment Funds Distribution",
+          }),
+          getBreadcrumbSchema([
+            { name: "Home", path: "/" },
+            { name: "Indian Investments", path: "/services/investments/indian-investments/" },
+            { name: "Specialized Investment Funds (SIF)", path: "/services/investments/sif/" },
+          ]),
+        ]}
+      />
       <ServiceHero
         badge="SEBI Mutual Fund Framework"
         badgeIcon={Layers}

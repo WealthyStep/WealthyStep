@@ -68,11 +68,10 @@ export const ChatbotWidget: React.FC = () => {
                 setShowTooltip(false);
               }}
               className={`pointer-events-auto touch-manipulation relative shadow-[0_8px_30px_rgba(11,5,43,0.3)] flex items-center transition-all duration-300 hover:scale-[1.02] active:scale-95 border origin-bottom-right scale-[0.85] sm:scale-100 pl-2 pr-5 py-2 bg-navy text-white border-navy rounded-[28px]`}
-              aria-label="Open chat"
             >
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-white rounded-[16px] flex items-center justify-center shrink-0 shadow-sm border border-gray-100 overflow-hidden">
-                  <img src="/icon.png" alt="Wealthy Step Bot" className="w-full h-full object-contain p-1.5" />
+                  <img src="/icon.png" alt="" aria-hidden="true" className="w-full h-full object-contain p-1.5" />
                 </div>
                 <div className="flex-col items-start justify-center flex">
                   <span className="font-bold text-[14px] leading-tight text-white whitespace-nowrap">Ask Wealthy Step</span>

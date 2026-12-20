@@ -18,6 +18,7 @@ import {
 import { ServiceFaq } from "@/components/services/ServiceFaq";
 import { ServiceCta } from "@/components/services/ServiceCta";
 import { constructMetadata } from "@/lib/seo";
+import { JsonLd, getBreadcrumbSchema, getServiceSchema } from "@/components/seo/json-ld";
 
 export const metadata: Metadata = constructMetadata({
   path: "/services/investments/global-investments/",
@@ -72,6 +73,21 @@ const faqs = [
 export default function GlobalInvestmentsPage() {
   return (
     <>
+      <JsonLd
+        data={[
+          getServiceSchema({
+            name: "Global Investments & GIFT City IFSC",
+            description:
+              "Explore global investment opportunities, foreign currency products, and GIFT City International Financial Services Centre (GIFT IFSC) through regulated channels with Wealthy Step.",
+            path: "/services/investments/global-investments/",
+            serviceType: "Global Investment & GIFT City IFSC Distribution Coordination",
+          }),
+          getBreadcrumbSchema([
+            { name: "Home", path: "/" },
+            { name: "Global Investments", path: "/services/investments/global-investments/" },
+          ]),
+        ]}
+      />
       {/* ── Top Crown Hero: Premium Dark Blue GIFT City & Global Investments Card ── */}
       <section className="relative pt-6 pb-10 sm:pt-8 sm:pb-14 bg-gradient-to-b from-[#0B0626] via-[#120B38] to-white overflow-hidden">
         {/* Ambient atmospheric glows */}
@@ -189,7 +205,7 @@ export default function GlobalInvestmentsPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             
             <div className="lg:col-span-7">
-              <span className="text-xs font-bold text-sky-600 uppercase tracking-wider block mb-2">
+              <span className="text-xs font-bold text-sky-700 uppercase tracking-wider block mb-2">
                 Offshore Financial Ecosystem in India
               </span>
               <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-navy font-heading leading-tight mb-4">
@@ -279,7 +295,7 @@ export default function GlobalInvestmentsPage() {
         <div className="container mx-auto max-w-[1240px] px-4 sm:px-6">
           
           <div className="max-w-2xl mb-8">
-            <span className="text-xs font-bold text-sky-600 uppercase tracking-wider block mb-2">
+            <span className="text-xs font-bold text-sky-700 uppercase tracking-wider block mb-2">
               Available Investment Channels
             </span>
             <h2 className="text-2xl sm:text-3xl font-black text-navy font-heading leading-tight mb-3">

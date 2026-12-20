@@ -1,0 +1,323 @@
+{
+  "baseUrl": "http://127.0.0.1:3099",
+  "timestamp": "2026-12-19T19:54:56.021Z",
+  "robots": {
+    "status": 200,
+    "hasSitemap": true
+  },
+  "llmsTxt": {
+    "status": 200,
+    "length": 1939
+  },
+  "sitemapCount": 23,
+  "pages": [
+    {
+      "path": "/about/",
+      "status": 200,
+      "title": "About Wealthy Step | AMFI Mutual Fund Distributor India",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/about/",
+      "robotsMeta": "index, follow",
+      "h1": "Building Wealth With Purpose.",
+      "jsonLdCount": 1,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/blogs/",
+      "status": 200,
+      "title": "Mutual Fund &amp; Investment Insights Blog | Wealthy Step",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/blogs/",
+      "robotsMeta": "index, follow",
+      "h1": "Blogs",
+      "jsonLdCount": 1,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/contact/",
+      "status": 200,
+      "title": "Contact Wealthy Step | Mutual Fund &amp; Insurance Support",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/contact/",
+      "robotsMeta": "index, follow",
+      "h1": "Contact Wealthy Step",
+      "jsonLdCount": 1,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/goal-calculators/",
+      "status": 200,
+      "title": "Free SIP &amp; Goal Investment Calculators | Wealthy Step",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/goal-calculators/",
+      "robotsMeta": "index, follow",
+      "h1": "Goal Calculators",
+      "jsonLdCount": 2,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/health-insurance-form/",
+      "status": 200,
+      "title": "Health Insurance Proposal &amp; 80D Intake Form | Wealthy Step",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/health-insurance-form/",
+      "robotsMeta": "index, follow",
+      "h1": "Health Insurance — Personal Details &amp; Proposal",
+      "jsonLdCount": 1,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/important-links/",
+      "status": 200,
+      "title": "Important Regulatory &amp; Investor Links | Wealthy Step",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/important-links/",
+      "robotsMeta": "index, follow",
+      "h1": "Important Links",
+      "jsonLdCount": 1,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/investor-grievance/",
+      "status": 200,
+      "title": "Investor Grievance Redressal Matrix | Wealthy Step",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/investor-grievance/",
+      "robotsMeta": "index, follow",
+      "h1": "Investor Grievance",
+      "jsonLdCount": 1,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/knowledge/",
+      "status": 200,
+      "title": "Mutual Fund Knowledge Center &amp; Insights | Wealthy Step",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/knowledge/",
+      "robotsMeta": "index, follow",
+      "h1": "Knowledge Center",
+      "jsonLdCount": 1,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/life-insurance-form/",
+      "status": 200,
+      "title": "Life &amp; Term Insurance Proposal Form | Wealthy Step",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/life-insurance-form/",
+      "robotsMeta": "index, follow",
+      "h1": "Life &amp; Term Insurance Details — Proposal",
+      "jsonLdCount": 1,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/mutual-funds-form/",
+      "status": 200,
+      "title": "Mutual Funds Account Opening Form (BSE STAR) | Wealthy Step",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/mutual-funds-form/",
+      "robotsMeta": "index, follow",
+      "h1": "Mutual Funds — Account Creation Details",
+      "jsonLdCount": 1,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/nri-services/",
+      "status": 200,
+      "title": "NRI Mutual Fund Investment Support India | Wealthy Step",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/nri-services/",
+      "robotsMeta": "index, follow",
+      "h1": "Invest in India&#x27;s Capital Markets From Abroad.",
+      "jsonLdCount": 1,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/",
+      "status": 200,
+      "title": "Mutual Funds, Investments &amp; Insurance in Hyderabad | Wealthy Step",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/",
+      "robotsMeta": "index, follow",
+      "h1": "Your Financial World. Multiple Possibilities.",
+      "jsonLdCount": 1,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/participant-form/",
+      "status": 200,
+      "title": "Financial Freedom Awareness Program | Participant Details Form",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/participant-form/",
+      "robotsMeta": "index, follow",
+      "h1": "Participant Details Form",
+      "jsonLdCount": 1,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/policy-download/",
+      "status": 200,
+      "title": "Download Policy Documents &amp; Bonds | Wealthy Step Vault",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/policy-download/",
+      "robotsMeta": "index, follow",
+      "h1": "Download Your Policy Documents",
+      "jsonLdCount": 1,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/privacy-policy/",
+      "status": 200,
+      "title": "Privacy Policy &amp; Client Data Protection | Wealthy Step",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/privacy-policy/",
+      "robotsMeta": "index, follow",
+      "h1": "Privacy Policy",
+      "jsonLdCount": 1,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/risk-factors/",
+      "status": 200,
+      "title": "Risk Factors &amp; Statutory Disclaimers | Wealthy Step",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/risk-factors/",
+      "robotsMeta": "index, follow",
+      "h1": "Risk Factors",
+      "jsonLdCount": 1,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/terms-conditions/",
+      "status": 200,
+      "title": "Terms &amp; Conditions of Service &amp; Usage | Wealthy Step",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/terms-conditions/",
+      "robotsMeta": "index, follow",
+      "h1": "Terms &amp; Conditions",
+      "jsonLdCount": 1,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/blogs/sip-vs-lump-sum-investment-which-is-right-for-you/",
+      "status": 200,
+      "title": "SIP vs. Lump Sum Investment: Which is Right for You? | Wealthy Step",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/blogs/sip-vs-lump-sum-investment-which-is-right-for-you/",
+      "robotsMeta": "index, follow",
+      "h1": "SIP vs. Lump Sum Investment: Which is Right for You?",
+      "jsonLdCount": 3,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/blogs/understanding-risk-and-return-in-investments/",
+      "status": 200,
+      "title": "Understanding Risk and Return in Investments | Wealthy Step",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/blogs/understanding-risk-and-return-in-investments/",
+      "robotsMeta": "index, follow",
+      "h1": "Understanding Risk and Return in Investments",
+      "jsonLdCount": 3,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/blogs/what-are-the-benefits-of-goal-based-investing/",
+      "status": 200,
+      "title": "What Are the Benefits of Goal-Based Investing? | Wealthy Step",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/blogs/what-are-the-benefits-of-goal-based-investing/",
+      "robotsMeta": "index, follow",
+      "h1": "What Are the Benefits of Goal-Based Investing?",
+      "jsonLdCount": 3,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/knowledge/power-of-compounding-in-mutual-funds/",
+      "status": 200,
+      "title": "The Power of Compounding: Why Early Investing Matters | Wealthy Step",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/knowledge/power-of-compounding-in-mutual-funds/",
+      "robotsMeta": "index, follow",
+      "h1": "The Power of Compounding: Why Early Investing Matters",
+      "jsonLdCount": 3,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/knowledge/nri-taxation-overview-2026/",
+      "status": 200,
+      "title": "Overview of NRI Taxation and Repatriation (2026) | Wealthy Step",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/knowledge/nri-taxation-overview-2026/",
+      "robotsMeta": "index, follow",
+      "h1": "Overview of NRI Taxation and Repatriation (2026)",
+      "jsonLdCount": 3,
+      "invalidJsonLdCount": 0
+    },
+    {
+      "path": "/knowledge/term-vs-whole-life-insurance/",
+      "status": 200,
+      "title": "Term vs. Whole Life Insurance: Key Differences Explained | Wealthy Step",
+      "hasDescription": true,
+      "canonical": "https://www.wealthystep.com/knowledge/term-vs-whole-life-insurance/",
+      "robotsMeta": "index, follow",
+      "h1": "Term vs. Whole Life Insurance: Key Differences Explained",
+      "jsonLdCount": 3,
+      "invalidJsonLdCount": 0
+    }
+  ],
+  "redirects": [
+    {
+      "path": "/investments",
+      "status": 308,
+      "location": "/investments/"
+    },
+    {
+      "path": "/insurance",
+      "status": 308,
+      "location": "/insurance/"
+    },
+    {
+      "path": "/insurance-form/",
+      "status": 308,
+      "location": "/health-insurance-form/"
+    },
+    {
+      "path": "/life-insurance-details/",
+      "status": 307,
+      "location": "/life-insurance-form/"
+    },
+    {
+      "path": "/feedback",
+      "status": 308,
+      "location": "/feedback/"
+    },
+    {
+      "path": "/services/investments/gift-city/",
+      "status": 307,
+      "location": "/services/investments/global-investments/"
+    }
+  ],
+  "privateChecks": [
+    {
+      "path": "/api/admin/forms/",
+      "status": 401
+    },
+    {
+      "path": "/api/admin/clients/",
+      "status": 401
+    },
+    {
+      "path": "/api/admin/insurance-proposals/",
+      "status": 401
+    },
+    {
+      "path": "/api/admin/audit-logs/",
+      "status": 401
+    },
+    {
+      "path": "/api/admin/storage/metrics/",
+      "status": 401
+    }
+  ],
+  "errors": []
+}

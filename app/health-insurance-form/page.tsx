@@ -149,33 +149,34 @@ export default function HealthInsuranceFormPage() {
 
   // Client initialization & Draft restoration
   useEffect(() => {
-    setIsClientReady(true);
-    setIsOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
-
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
 
-    try {
-      const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.data) {
-          if (parsed.data.proposerAadhar && parsed.data.proposerAadhar.length > 12) {
-            parsed.data.proposerAadhar = parsed.data.proposerAadhar.slice(0, 12);
+    queueMicrotask(() => {
+      setIsClientReady(true);
+      setIsOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
+      try {
+        const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed.data) {
+            if (parsed.data.proposerAadhar && parsed.data.proposerAadhar.length > 12) {
+              parsed.data.proposerAadhar = parsed.data.proposerAadhar.slice(0, 12);
+            }
+            setFormData((prev) => ({ ...prev, ...parsed.data }));
+            if (parsed.step && parsed.step >= 1 && parsed.step <= 5) {
+              setCurrentStep(parsed.step);
+            }
+            setDraftRestored(true);
           }
-          setFormData((prev) => ({ ...prev, ...parsed.data }));
-          if (parsed.step && parsed.step >= 1 && parsed.step <= 5) {
-            setCurrentStep(parsed.step);
-          }
-          setDraftRestored(true);
         }
+      } catch (e) {
+        console.warn("Could not load local draft:", e);
       }
-    } catch (e) {
-      console.warn("Could not load local draft:", e);
-    }
+    });
 
     return () => {
       window.removeEventListener("online", handleOnline);

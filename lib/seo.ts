@@ -13,7 +13,7 @@ export const SITE_CONFIG = {
     "Wealthy Step is an AMFI Registered Mutual Fund Distributor (ARN-322891) in Hyderabad, Telangana — providing goal-based mutual fund investments, insurance solutions, and NRI investment support across India.",
   defaultImage: "/logo.png",
   locale: "en_IN",
-  twitterHandle: "@wealthystep",
+  twitterHandle: "@Wealthy_Step",
 };
 
 /**
@@ -54,7 +54,7 @@ export interface RouteSeoConfig {
 export const ROUTES_SEO: Record<string, RouteSeoConfig> = {
   home: {
     path: "/",
-    title: "Wealthy Step | AMFI Registered Mutual Fund Distributor & Insurance",
+    title: "Mutual Funds, Investments & Insurance in Hyderabad | Wealthy Step",
     description:
       "AMFI Registered Mutual Fund Distributor (ARN-322891) in Hyderabad, Telangana — offering goal-based mutual fund investments, SIP options, insurance solutions, and NRI portfolio facilitation across India.",
     keywords: [
@@ -376,35 +376,6 @@ export const ROUTES_SEO: Record<string, RouteSeoConfig> = {
     changeFrequency: "weekly",
   },
   participantPresentation: {
-    path: "/presentation/",
-    title: "Presenter Slide & QR Code | Financial Freedom Awareness Program",
-    description:
-      "Live presentation screen and high-resolution QR code for Wealthy Step Financial Freedom Awareness Program seminars and webinars.",
-    keywords: [
-      "Presentation QR Code",
-      "Financial Freedom Awareness Program",
-      "Wealthy Step Slide",
-      "Live Webinar QR",
-    ],
-    priority: 0.6,
-    changeFrequency: "monthly",
-  },
-  feedback: {
-    path: "/participant-form/",
-    title: "Financial Freedom Awareness Program | Participant Details Form",
-    description:
-      "Share your details to receive personalized financial insights, goal estimation tools, and distribution support from Wealthy Step™ AMFI Registered Mutual Fund Distributor.",
-    keywords: [
-      "Financial Freedom Program",
-      "Wealthy Step Seminar",
-      "Financial Insights",
-      "Participant Form",
-      "Mutual Fund Distribution",
-    ],
-    priority: 0.8,
-    changeFrequency: "weekly",
-  },
-  feedbackPresentation: {
     path: "/presentation/",
     title: "Presenter Slide & QR Code | Financial Freedom Awareness Program",
     description:

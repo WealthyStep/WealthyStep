@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { ChevronDown, HelpCircle } from "lucide-react";
+import { JsonLd, getFaqSchema } from "@/components/seo/json-ld";
 
 export interface FaqItem {
   question: string;
@@ -27,6 +28,7 @@ export function ServiceFaq({
 
   return (
     <section className="pt-4 sm:pt-5 pb-5 sm:pb-6 bg-[#FAFAFA] border-b border-gray-100">
+      {faqs.length > 0 && <JsonLd data={getFaqSchema(faqs)} />}
       <div className="container mx-auto max-w-[960px] px-4">
         
         {/* Header */}

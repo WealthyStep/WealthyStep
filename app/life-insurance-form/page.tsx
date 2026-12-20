@@ -144,41 +144,42 @@ export default function LifeInsuranceFormPage() {
 
   // 1. Restore draft on mount
   useEffect(() => {
-    setIsClientReady(true);
-    setIsOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
-
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
 
-    try {
-      const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.data) {
-          if (parsed.data.aadharNumber && parsed.data.aadharNumber.length > 12) {
-            parsed.data.aadharNumber = parsed.data.aadharNumber.slice(0, 12);
+    queueMicrotask(() => {
+      setIsClientReady(true);
+      setIsOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
+      try {
+        const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed.data) {
+            if (parsed.data.aadharNumber && parsed.data.aadharNumber.length > 12) {
+              parsed.data.aadharNumber = parsed.data.aadharNumber.slice(0, 12);
+            }
+            const keepValidFiles = (arr?: any[]) => (arr || []).filter((f: any) => Boolean(f?.base64));
+            parsed.data.aadharFiles = keepValidFiles(parsed.data.aadharFiles);
+            parsed.data.panFiles = keepValidFiles(parsed.data.panFiles);
+            parsed.data.selfieFiles = keepValidFiles(parsed.data.selfieFiles);
+            parsed.data.chequeFiles = keepValidFiles(parsed.data.chequeFiles);
+            parsed.data.companyIdFiles = keepValidFiles(parsed.data.companyIdFiles);
+            parsed.data.payslipFiles = keepValidFiles(parsed.data.payslipFiles);
+            parsed.data.otherFiles = keepValidFiles(parsed.data.otherFiles);
+            setFormData((prev) => ({ ...prev, ...parsed.data }));
+            if (parsed.step && parsed.step >= 1 && parsed.step <= 6) {
+              setCurrentStep(parsed.step);
+            }
+            setIsRestoredFromDraft(true);
           }
-          const keepValidFiles = (arr?: any[]) => (arr || []).filter((f: any) => Boolean(f?.base64));
-          parsed.data.aadharFiles = keepValidFiles(parsed.data.aadharFiles);
-          parsed.data.panFiles = keepValidFiles(parsed.data.panFiles);
-          parsed.data.selfieFiles = keepValidFiles(parsed.data.selfieFiles);
-          parsed.data.chequeFiles = keepValidFiles(parsed.data.chequeFiles);
-          parsed.data.companyIdFiles = keepValidFiles(parsed.data.companyIdFiles);
-          parsed.data.payslipFiles = keepValidFiles(parsed.data.payslipFiles);
-          parsed.data.otherFiles = keepValidFiles(parsed.data.otherFiles);
-          setFormData((prev) => ({ ...prev, ...parsed.data }));
-          if (parsed.step && parsed.step >= 1 && parsed.step <= 6) {
-            setCurrentStep(parsed.step);
-          }
-          setIsRestoredFromDraft(true);
         }
+      } catch (e) {
+        console.warn("Failed to read draft from localStorage:", e);
       }
-    } catch (e) {
-      console.warn("Failed to read draft from localStorage:", e);
-    }
+    });
 
     return () => {
       window.removeEventListener("online", handleOnline);

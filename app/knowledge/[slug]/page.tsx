@@ -49,6 +49,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
     title: article.title,
     excerpt: article.excerpt,
     slug: article.slug,
+    basePath: "/knowledge",
     image: article.image,
     date: article.date,
     updatedAt: article.updatedAt || article.date,

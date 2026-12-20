@@ -88,7 +88,9 @@ export function AuditLogsTab({
 
   useEffect(() => {
     if (authToken) {
-      fetchAuditLogs(1);
+      queueMicrotask(() => {
+        void fetchAuditLogs(1);
+      });
     }
   }, [authToken, fetchAuditLogs]);
 

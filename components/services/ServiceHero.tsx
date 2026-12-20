@@ -67,7 +67,7 @@ export function ServiceHero({
     },
     emerald: {
       badgeBg: "bg-emerald-50",
-      badgeText: "text-emerald-700",
+      badgeText: "text-emerald-800",
       badgeBorder: "border-emerald-200",
       highlightText: "text-[#84BD3C]",
       glow: "from-emerald-500/10 via-transparent to-transparent",
@@ -151,7 +151,7 @@ export function ServiceHero({
               <BadgeIcon className="w-3.5 h-3.5 shrink-0" />
               <span className="text-xs font-bold uppercase tracking-wider">{badge}</span>
               {visualBadge && (
-                <span className="text-[10px] font-semibold opacity-75 hidden sm:inline">
+                <span className="text-[10px] font-semibold hidden sm:inline">
                   • {visualBadge}
                 </span>
               )}

@@ -11,36 +11,55 @@ import { calculateSIP, formatCurrencyExact } from "@/lib/finance-math";
 import { Slider } from "@/components/ui/slider";
 import { Input } from "@/components/ui/input";
 import { User, TrendingUp, Wallet, Calculator, Coins, ShieldCheck, PieChart as PieChartIcon, ArrowRight, Download, Crown, LineChart } from "lucide-react";
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 
-const PIE_COLORS = ['#1B0F4D', '#84BD3C', '#7C3AED', '#F59E0B'];
-
-const CustomTooltip = ({ active, payload, label }: any) => {
-  if (active && payload && payload.length) {
-    return (
-      <div className="bg-white p-3 rounded-lg shadow-lg border border-gray-100 text-[11px]">
-        <p className="font-bold text-navy mb-2">{label} Years</p>
-        <div className="flex items-center gap-2 mb-1">
-          <div className="w-2 h-2 rounded-full bg-navy"></div>
-          <span className="text-text-body">Estimated Returns</span>
-          <span className="font-bold text-navy ml-auto">₹{(payload[1]?.value / 100000).toFixed(2)}L</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="w-2 h-2 rounded-full bg-lime"></div>
-          <span className="text-text-body">Invested Amount</span>
-          <span className="font-bold text-navy ml-auto">₹{(payload[0]?.value / 100000).toFixed(2)}L</span>
-        </div>
-      </div>
-    );
+const SipGrowthChart = dynamic(
+  () => import("./SipCharts").then((mod) => mod.SipGrowthChart),
+  {
+    ssr: false,
+    loading: () => <div className="h-full w-full rounded-xl bg-gray-50 animate-pulse" />,
   }
-  return null;
-};
+);
+
+const SipAllocationChart = dynamic(
+  () => import("./SipCharts").then((mod) => mod.SipAllocationChart),
+  {
+    ssr: false,
+    loading: () => <div className="h-full w-full rounded-full bg-gray-50 animate-pulse" />,
+  }
+);
+
+const PIE_COLORS = ['#1B0F4D', '#84BD3C', '#7C3AED', '#F59E0B'];
 
 export function SipCalculator() {
   const [monthlyInvestment, setMonthlyInvestment] = useAtom(sipMonthlyInvestmentAtom);
   const [returnRate, setReturnRate] = useAtom(sipReturnRateAtom);
   const [duration, setDuration] = useAtom(sipDurationAtom);
+  const [chartsReady, setChartsReady] = React.useState(false);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const enable = () => {
+      if (!cancelled) setChartsReady(true);
+    };
+    const w = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      const id = w.requestIdleCallback(enable, { timeout: 1500 });
+      return () => {
+        cancelled = true;
+        w.cancelIdleCallback?.(id);
+      };
+    }
+    const timer = window.setTimeout(enable, 400);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   let results: any = null;
   let calculationError: string | null = null;
@@ -51,13 +70,6 @@ export function SipCalculator() {
   }
   const safeResults = results || {};
   const wealthGainPercent = safeResults.wealthGainPercent;
-
-  // Formatting Y-axis for chart
-  const formatYAxis = (tickItem: number) => {
-    if (tickItem === 0) return "₹0";
-    if (tickItem >= 100000) return `₹${(tickItem / 100000).toFixed(0)}L`;
-    return `₹${tickItem}`;
-  };
 
   return (
     <div className="w-full flex flex-col gap-6">
@@ -76,11 +88,12 @@ export function SipCalculator() {
           {/* Monthly Investment */}
           <div className="space-y-3">
             <div className="flex justify-between items-center">
-              <label className="text-[12px] font-bold text-navy">Monthly Investment</label>
+              <label htmlFor="sip-monthly-investment" className="text-[12px] font-bold text-navy">Monthly Investment</label>
               <div className="relative w-24">
                 <span className="absolute left-2 top-1/2 -translate-y-1/2 text-text-body text-[12px] font-medium">₹</span>
                 <Input 
                   type="number" 
+                  id="sip-monthly-investment"
                   value={monthlyInvestment} 
                   onChange={(e) => setMonthlyInvestment(e.target.value === '' ? '' : Number(e.target.value))}
                   className="pl-5 pr-2 h-8 text-right font-bold text-[13px] text-navy rounded-md"
@@ -89,6 +102,7 @@ export function SipCalculator() {
               </div>
             </div>
             <Slider 
+              aria-label="Monthly Investment"
               value={[Number(monthlyInvestment)]} 
               onValueChange={([val]) => setMonthlyInvestment(val)} 
               min={500} 
@@ -96,7 +110,7 @@ export function SipCalculator() {
               step={500}
               className="[&>.relative>.absolute]:bg-navy [&>.relative]:bg-gray-200"
             />
-            <div className="flex justify-between text-[10px] font-medium text-text-body/70">
+            <div className="flex justify-between text-[10px] font-medium text-gray-600">
               <span>₹500</span>
               <span>₹1,00,000</span>
             </div>
@@ -105,10 +119,11 @@ export function SipCalculator() {
           {/* Expected Return Rate */}
           <div className="space-y-3">
             <div className="flex justify-between items-center">
-              <label className="text-[12px] font-bold text-navy">Expected Return Rate (p.a.)</label>
+              <label htmlFor="sip-return-rate" className="text-[12px] font-bold text-navy">Expected Return Rate (p.a.)</label>
               <div className="relative w-20">
                 <Input 
                   type="number" 
+                  id="sip-return-rate"
                   value={returnRate} 
                   onChange={(e) => setReturnRate(e.target.value === '' ? '' : Number(e.target.value))}
                   className="pr-6 h-8 text-right font-bold text-[13px] text-navy rounded-md"
@@ -118,6 +133,7 @@ export function SipCalculator() {
               </div>
             </div>
             <Slider 
+              aria-label="Expected Return Rate (p.a.)"
               value={[Number(returnRate)]} 
               onValueChange={([val]) => setReturnRate(val)} 
               min={1} 
@@ -125,7 +141,7 @@ export function SipCalculator() {
               step={0.5}
               className="[&>.relative>.absolute]:bg-navy [&>.relative]:bg-gray-200"
             />
-            <div className="flex justify-between text-[10px] font-medium text-text-body/70">
+            <div className="flex justify-between text-[10px] font-medium text-gray-600">
               <span>1%</span>
               <span>30%</span>
             </div>
@@ -134,10 +150,11 @@ export function SipCalculator() {
           {/* Investment Duration */}
           <div className="space-y-3">
             <div className="flex justify-between items-center">
-              <label className="text-[12px] font-bold text-navy">Investment Duration</label>
+              <label htmlFor="sip-duration-years" className="text-[12px] font-bold text-navy">Investment Duration</label>
               <div className="relative w-24">
                 <Input 
                   type="number" 
+                  id="sip-duration-years"
                   value={duration} 
                   onChange={(e) => setDuration(e.target.value === '' ? '' : Number(e.target.value))}
                   className="pr-10 h-8 text-right font-bold text-[13px] text-navy rounded-md"
@@ -147,6 +164,7 @@ export function SipCalculator() {
               </div>
             </div>
             <Slider 
+              aria-label="Investment Duration in Years"
               value={[Number(duration)]} 
               onValueChange={([val]) => setDuration(val)} 
               min={1} 
@@ -154,7 +172,7 @@ export function SipCalculator() {
               step={1}
               className="[&>.relative>.absolute]:bg-navy [&>.relative]:bg-gray-200"
             />
-            <div className="flex justify-between text-[10px] font-medium text-text-body/70">
+            <div className="flex justify-between text-[10px] font-medium text-gray-600">
               <span>1 Year</span>
               <span>40 Years</span>
             </div>
@@ -183,7 +201,7 @@ export function SipCalculator() {
               </div>
               <p className="text-[11px] text-text-body">Results update in real-time based on your inputs</p>
             </div>
-            <div className="bg-lime/10 text-lime px-3 py-1 rounded-full text-[11px] font-bold self-start sm:self-auto">
+            <div className="bg-lime/10 text-[#3C6415] px-3 py-1 rounded-full text-[11px] font-bold self-start sm:self-auto">
               Projected in {duration} Years
             </div>
           </div>
@@ -234,41 +252,13 @@ export function SipCalculator() {
           </div>
 
           <div className="h-[200px] sm:h-[250px] w-full mt-auto">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={results.yearlyData} margin={{ top: 5, right: 0, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="colorReturns" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#180D45" stopOpacity={0.8}/>
-                    <stop offset="95%" stopColor="#180D45" stopOpacity={0}/>
-                  </linearGradient>
-                  <linearGradient id="colorInvested" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#84BD3C" stopOpacity={0.8}/>
-                    <stop offset="95%" stopColor="#84BD3C" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <XAxis 
-                  dataKey="year" 
-                  tickFormatter={(val) => val === 0 ? "0" : `${val}Y`} 
-                  axisLine={false} 
-                  tickLine={false} 
-                  tick={{ fontSize: 10, fill: '#888' }}
-                  dy={10}
-                />
-                <YAxis 
-                  tickFormatter={formatYAxis} 
-                  axisLine={false} 
-                  tickLine={false}
-                  tick={{ fontSize: 10, fill: '#888' }}
-                />
-                <Tooltip content={<CustomTooltip />} />
-                {/* We render Returns first (which is Maturity Value = Invested + Returns) so it's taller, 
-                    then Invested on top so it shows properly in an overlapping area chart */}
-                <Area type="monotone" dataKey="maturityValue" stroke="#180D45" strokeWidth={2} fillOpacity={1} fill="url(#colorReturns)" />
-                <Area type="monotone" dataKey="investedAmount" stroke="#84BD3C" strokeWidth={2} fillOpacity={1} fill="url(#colorInvested)" />
-              </AreaChart>
-            </ResponsiveContainer>
+            {chartsReady ? (
+              <SipGrowthChart yearlyData={results.yearlyData} />
+            ) : (
+              <div className="h-full w-full rounded-xl bg-gray-50 animate-pulse" />
+            )}
           </div>
-          <div className="text-[9px] text-text-body/60 mt-4">* SIP assumed at the beginning of every month. These calculations are illustrative estimates based on the inputs and assumptions provided. They are not a guarantee of future returns or outcomes.</div>
+          <div className="text-[9px] text-gray-600 mt-4">* SIP assumed at the beginning of every month. These calculations are illustrative estimates based on the inputs and assumptions provided. They are not a guarantee of future returns or outcomes.</div>
 
         </div>
 
@@ -311,27 +301,11 @@ export function SipCalculator() {
             
             <div className="flex items-center justify-between">
               <div className="w-[100px] h-[100px] relative">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={[
-                        { name: 'Equity', value: 65 },
-                        { name: 'Debt', value: 20 },
-                        { name: 'Hybrid', value: 10 },
-                        { name: 'Others', value: 5 },
-                      ]}
-                      innerRadius={30}
-                      outerRadius={45}
-                      paddingAngle={2}
-                      dataKey="value"
-                      stroke="none"
-                    >
-                      {PIE_COLORS.map((color, index) => (
-                        <Cell key={`cell-${index}`} fill={color} />
-                      ))}
-                    </Pie>
-                  </PieChart>
-                </ResponsiveContainer>
+                {chartsReady ? (
+                  <SipAllocationChart />
+                ) : (
+                  <div className="h-full w-full rounded-full bg-gray-50 animate-pulse" />
+                )}
                 {/* Center Icon */}
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                   <PieChartIcon className="w-4 h-4 text-navy" />
@@ -398,7 +372,7 @@ export function SipCalculator() {
         <div className="flex items-center gap-4 relative z-10 w-full md:w-auto justify-end sm:justify-start">
           <Link 
             href="/contact"
-            className="inline-flex items-center justify-center rounded-full bg-lime hover:bg-cta-green text-white px-6 py-2.5 text-sm font-bold transition-all shadow-md hover:shadow-lg whitespace-nowrap"
+            className="inline-flex items-center justify-center rounded-full bg-lime hover:bg-cta-green hover:text-white text-navy px-6 py-2.5 text-sm font-bold transition-all shadow-md hover:shadow-lg whitespace-nowrap"
           >
             Talk to an Expert
             <ArrowRight className="ml-2 w-4 h-4" />

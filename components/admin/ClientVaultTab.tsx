@@ -175,7 +175,9 @@ export function ClientVaultTab({
 
   useEffect(() => {
     if (authToken) {
-      fetchClients();
+      queueMicrotask(() => {
+        void fetchClients();
+      });
     }
   }, [authToken, fetchClients, refreshSignal]);
 

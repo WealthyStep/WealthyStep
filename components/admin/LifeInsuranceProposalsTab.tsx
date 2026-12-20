@@ -300,7 +300,9 @@ export function LifeInsuranceProposalsTab({
   };
 
   useEffect(() => {
-    fetchProposals();
+    queueMicrotask(() => {
+      void fetchProposals();
+    });
   }, [fetchProposals]);
 
   // Real-time Supabase subscription (updates only on actual DB changes; no periodic auto-refresh)

@@ -172,7 +172,7 @@ export function ContactSimpleView() {
                   href="https://maps.google.com/?q=Pranava+Business+Park,+Kothaguda,+Kondapur,+Hyderabad,+Telangana+500081"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs font-bold text-lime hover:text-navy hover:underline shrink-0 flex items-center gap-1 transition-colors"
+                  className="text-xs font-bold text-[#3C6415] hover:text-navy hover:underline shrink-0 flex items-center gap-1 transition-colors"
                 >
                   <span>Google Maps</span>
                   <span>&rarr;</span>
@@ -261,10 +261,12 @@ export function ContactSimpleView() {
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-semibold text-white/70 block mb-1">
+                      <label htmlFor="contact-service-select" className="text-[11px] font-semibold text-white/70 block mb-1">
                         Service of Interest *
                       </label>
                       <select
+                        id="contact-service-select"
+                        aria-label="Service of Interest"
                         required
                         value={formData.service}
                         onChange={(e) => setFormData({ ...formData, service: e.target.value })}

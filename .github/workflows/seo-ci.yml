@@ -1,0 +1,84 @@
+name: SEO & Quality Assurance CI
+
+on:
+  push:
+    branches: [main, "release/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  quality-and-seo-gates:
+    name: Lint, Typecheck, Unit Tests, Build & SEO QA
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Production Dependency Security Gate
+        run: |
+          # Fails release gate on any critical or high production advisory.
+          # Unresolved high-severity advisories (e.g. exceljs@4.4.0 / unzipper) remain
+          # release blockers until patched upstream or explicitly approved by a security reviewer.
+          npm audit --omit=dev --audit-level=high
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Run unit and calculator tests
+        run: npm run test
+
+      - name: Build production bundle
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SITE_URL: https://wealthystep.com
+
+      - name: Run static SEO QA checks
+        run: npm run seo:check
+
+  e2e-and-crawl-gates:
+    name: Production Playwright, Axe & Crawl Verification
+    needs: quality-and-seo-gates
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium
+
+      - name: Build production bundle
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SITE_URL: https://wealthystep.com
+
+      - name: Run Playwright E2E, Axe & Production Crawl
+        run: |
+          npx next start -p 3099 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+          timeout 30 bash -c 'until curl -sf http://127.0.0.1:3099 >/dev/null; do sleep 1; done'
+          npx playwright test
+          node scripts/prod-seo-crawl.mjs

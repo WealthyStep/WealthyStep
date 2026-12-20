@@ -20,10 +20,10 @@ export function CookiePreferencesModal() {
   // Local state for toggles before saving
   const [localPreferences, setLocalPreferences] = useState<CookiePreferences>(consentState.preferences);
 
-  // Sync local state when modal opens
+  // Sync body overflow when modal opens
   useEffect(() => {
     if (isPreferencesModalOpen) {
-      setLocalPreferences(consentState.preferences);
+      queueMicrotask(() => setLocalPreferences(consentState.preferences));
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = 'unset';

@@ -18,13 +18,13 @@ export function GoogleAnalytics({ measurementId }: GoogleAnalyticsProps) {
   const gaId = measurementId || process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
   const { consentState, hasInitialized } = useCookieConsent();
 
-  // Fail-safe: If measurement ID is missing, return null safely
-  if (!gaId) {
+  // Fail-safe: Ignore missing or placeholder measurement IDs (e.g. YOUR_GA4_MEASUREMENT_ID)
+  if (!gaId || !/^G-[A-Z0-9]+$/i.test(gaId.trim())) {
     return null;
   }
 
-  // Cookie Consent check: Only load tracking scripts if user has consented to analytics cookies
-  if (hasInitialized && !consentState.preferences.analytics) {
+  // Cookie Consent check: Only load tracking scripts after initialization & explicit analytics consent
+  if (!hasInitialized || !consentState.preferences.analytics) {
     return null;
   }
 

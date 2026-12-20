@@ -43,7 +43,6 @@ export default function PresentationStagePage() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       const liveFormUrl = `${window.location.origin}/participant-form/`;
-      setFormUrl(liveFormUrl);
 
       // Generate Participant Form QR
       QRCode.toDataURL(liveFormUrl, {
@@ -55,7 +54,10 @@ export default function PresentationStagePage() {
           light: "#FFFFFF",
         },
       })
-        .then((data) => setFormQrDataUrl(data))
+        .then((data) => {
+          setFormUrl(liveFormUrl);
+          setFormQrDataUrl(data);
+        })
         .catch((err) => console.error("Form QR error:", err));
 
       // Generate Instagram QR
@@ -234,7 +236,6 @@ export default function PresentationStagePage() {
               <div className="relative my-2">
                 {formQrDataUrl ? (
                   <div className="relative">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={formQrDataUrl}
                       alt="Participant Form QR Code"
@@ -243,7 +244,6 @@ export default function PresentationStagePage() {
                     {/* Centered Brand Mark */}
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                       <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white p-1.5 border-3 border-[#84BD3C] flex items-center justify-center shadow-xl">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src="/icon.png"
                           alt="Wealthy Step Icon"
@@ -313,7 +313,6 @@ export default function PresentationStagePage() {
               <div className="relative my-2">
                 {instagramQrDataUrl ? (
                   <div className="relative">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={instagramQrDataUrl}
                       alt="Instagram QR Code"

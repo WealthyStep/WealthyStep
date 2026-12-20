@@ -37,7 +37,7 @@ export default function AdminLoginPage() {
             const parsed = JSON.parse(stored);
             const isExpired = parsed?.expires_at ? parsed.expires_at * 1000 <= Date.now() : false;
             if (parsed?.access_token && !isExpired) {
-              window.location.href = "/admin/dashboard/";
+              router.replace("/admin/dashboard/");
               return;
             }
           } catch {}
@@ -50,7 +50,7 @@ export default function AdminLoginPage() {
         if (res.ok) {
           const data = await res.json();
           if (data?.authenticated) {
-            window.location.href = "/admin/dashboard/";
+            router.replace("/admin/dashboard/");
           }
         }
       } catch {}
@@ -107,7 +107,7 @@ export default function AdminLoginPage() {
       }
 
       // Navigate directly to dashboard
-      window.location.href = "/admin/dashboard/";
+      router.replace("/admin/dashboard/");
     } catch (err: any) {
       console.error("Unexpected login error:", err);
       setErrorMessage(err.message || "An unexpected authentication error occurred. Please try again.");
