@@ -1,4 +1,5 @@
-import HealthInsuranceFormPage from "../health-insurance-form/page";
+import { permanentRedirect } from "next/navigation";
 
-export default HealthInsuranceFormPage;
-
+export default function LegacyInsuranceFormRedirectPage() {
+  permanentRedirect("/health-insurance-form/");
+}

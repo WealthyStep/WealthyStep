@@ -21,8 +21,10 @@ export function InlineNotesCell({
 
   useEffect(() => {
     if (!isEditing) {
-      setDraft(note || "");
-      setErrorMsg(null);
+      queueMicrotask(() => {
+        setDraft(note || "");
+        setErrorMsg(null);
+      });
     }
   }, [note, isEditing]);
 

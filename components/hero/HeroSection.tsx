@@ -248,8 +248,9 @@ export function HeroSection() {
               transition={{ duration: 0.35, delay: 0.15 }}
               className="text-xs sm:text-sm md:text-[14px] text-gray-600 font-normal leading-relaxed max-w-lg mb-5 sm:mb-6"
             >
-              Explore investment opportunities across Indian and global markets, along with
-              insurance solutions for individuals, families, employees and businesses.
+              Based in Hyderabad, Telangana, Wealthy Step offers mutual funds, SIP, SIF, and global
+              GIFT City investment access alongside retail, group, motor, travel, commercial, and
+              specialised health insurance across India.
             </motion.p>
 
             {/* Two Clear Calls to Action (Side-by-Side Symmetrical Pills) */}

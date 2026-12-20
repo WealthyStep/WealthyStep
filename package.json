@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "seo:check": "node scripts/seo-check.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1136.0",
@@ -38,6 +41,8 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^7.0.1",
@@ -50,6 +55,7 @@
     "eslint": "^9",
     "eslint-config-next": "^16.3.5",
     "jsdom": "^29.1.1",
+    "lighthouse": "^13.9.1",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^4.1.11"

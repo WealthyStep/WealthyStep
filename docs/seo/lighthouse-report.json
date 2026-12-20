@@ -1,0 +1,768 @@
+{
+  "timestamp": "2026-12-20T04:18:42.238Z",
+  "note": "Laboratory Lighthouse measurements (simulated throttling). Field INP/CrUX data is unavailable in local production mode.",
+  "pages": {
+    "/": {
+      "runsPerMode": 5,
+      "mobile": {
+        "performance": {
+          "min": 80,
+          "median": 92,
+          "max": 96
+        },
+        "accessibility": {
+          "min": 100,
+          "median": 100,
+          "max": 100
+        },
+        "bestPractices": {
+          "min": 96,
+          "median": 96,
+          "max": 96
+        },
+        "seo": {
+          "min": 100,
+          "median": 100,
+          "max": 100
+        },
+        "lcpMs": {
+          "min": 1755,
+          "median": 1768,
+          "max": 3965
+        },
+        "cls": {
+          "min": 0,
+          "median": 0,
+          "max": 0
+        },
+        "tbtMs": {
+          "min": 225,
+          "median": 305,
+          "max": 347
+        },
+        "fcpMs": {
+          "min": 1220,
+          "median": 1220,
+          "max": 1229
+        },
+        "siMs": {
+          "min": 2064,
+          "median": 2484,
+          "max": 3595
+        },
+        "ttfbMs": {
+          "min": 9,
+          "median": 13,
+          "max": 39
+        },
+        "jsExecutionMs": {
+          "min": 1343,
+          "median": 1389,
+          "max": 1518
+        },
+        "jsTransferKB": {
+          "min": 289,
+          "median": 289,
+          "max": 289
+        }
+      },
+      "desktop": {
+        "performance": {
+          "min": 95,
+          "median": 99,
+          "max": 100
+        },
+        "accessibility": {
+          "min": 96,
+          "median": 96,
+          "max": 96
+        },
+        "bestPractices": {
+          "min": 96,
+          "median": 96,
+          "max": 96
+        },
+        "seo": {
+          "min": 100,
+          "median": 100,
+          "max": 100
+        },
+        "lcpMs": {
+          "min": 451,
+          "median": 856,
+          "max": 995
+        },
+        "cls": {
+          "min": 0,
+          "median": 0,
+          "max": 0.12
+        },
+        "tbtMs": {
+          "min": 0,
+          "median": 1,
+          "max": 10
+        },
+        "fcpMs": {
+          "min": 340,
+          "median": 344,
+          "max": 358
+        },
+        "siMs": {
+          "min": 677,
+          "median": 819,
+          "max": 888
+        },
+        "ttfbMs": {
+          "min": 9,
+          "median": 10,
+          "max": 12
+        },
+        "jsExecutionMs": {
+          "min": 294,
+          "median": 303,
+          "max": 331
+        },
+        "jsTransferKB": {
+          "min": 440.7,
+          "median": 440.7,
+          "max": 440.7
+        }
+      }
+    },
+    "/goal-calculators/": {
+      "runsPerMode": 5,
+      "mobile": {
+        "performance": {
+          "min": 53,
+          "median": 60,
+          "max": 65
+        },
+        "accessibility": {
+          "min": 100,
+          "median": 100,
+          "max": 100
+        },
+        "bestPractices": {
+          "min": 96,
+          "median": 96,
+          "max": 96
+        },
+        "seo": {
+          "min": 100,
+          "median": 100,
+          "max": 100
+        },
+        "lcpMs": {
+          "min": 6394,
+          "median": 6496,
+          "max": 8288
+        },
+        "cls": {
+          "min": 0,
+          "median": 0,
+          "max": 0
+        },
+        "tbtMs": {
+          "min": 463,
+          "median": 659,
+          "max": 971
+        },
+        "fcpMs": {
+          "min": 1214,
+          "median": 1219,
+          "max": 1222
+        },
+        "siMs": {
+          "min": 2681,
+          "median": 2892,
+          "max": 3136
+        },
+        "ttfbMs": {
+          "min": 6,
+          "median": 8,
+          "max": 10
+        },
+        "jsExecutionMs": {
+          "min": 4034,
+          "median": 4333,
+          "max": 4481
+        },
+        "jsTransferKB": {
+          "min": 436,
+          "median": 436,
+          "max": 436
+        }
+      },
+      "desktop": {
+        "performance": {
+          "min": 100,
+          "median": 100,
+          "max": 100
+        },
+        "accessibility": {
+          "min": 100,
+          "median": 100,
+          "max": 100
+        },
+        "bestPractices": {
+          "min": 96,
+          "median": 96,
+          "max": 96
+        },
+        "seo": {
+          "min": 100,
+          "median": 100,
+          "max": 100
+        },
+        "lcpMs": {
+          "min": 480,
+          "median": 524,
+          "max": 536
+        },
+        "cls": {
+          "min": 0,
+          "median": 0,
+          "max": 0.04
+        },
+        "tbtMs": {
+          "min": 11,
+          "median": 15,
+          "max": 30
+        },
+        "fcpMs": {
+          "min": 336,
+          "median": 339,
+          "max": 349
+        },
+        "siMs": {
+          "min": 816,
+          "median": 858,
+          "max": 966
+        },
+        "ttfbMs": {
+          "min": 7,
+          "median": 8,
+          "max": 11
+        },
+        "jsExecutionMs": {
+          "min": 818,
+          "median": 825,
+          "max": 879
+        },
+        "jsTransferKB": {
+          "min": 440.6,
+          "median": 440.6,
+          "max": 440.6
+        }
+      }
+    },
+    "/services/investments/indian-investments/": {
+      "runsPerMode": 3,
+      "mobile": {
+        "performance": {
+          "min": 88,
+          "median": 90,
+          "max": 90
+        },
+        "accessibility": {
+          "min": 100,
+          "median": 100,
+          "max": 100
+        },
+        "bestPractices": {
+          "min": 96,
+          "median": 96,
+          "max": 96
+        },
+        "seo": {
+          "min": 100,
+          "median": 100,
+          "max": 100
+        },
+        "lcpMs": {
+          "min": 3444,
+          "median": 3488,
+          "max": 3522
+        },
+        "cls": {
+          "min": 0,
+          "median": 0,
+          "max": 0
+        },
+        "tbtMs": {
+          "min": 105,
+          "median": 120,
+          "max": 187
+        },
+        "fcpMs": {
+          "min": 1217,
+          "median": 1220,
+          "max": 1222
+        },
+        "siMs": {
+          "min": 1961,
+          "median": 2083,
+          "max": 2128
+        },
+        "ttfbMs": {
+          "min": 10,
+          "median": 10,
+          "max": 11
+        },
+        "jsExecutionMs": {
+          "min": 1025,
+          "median": 1041,
+          "max": 1167
+        },
+        "jsTransferKB": {
+          "min": 284.4,
+          "median": 284.4,
+          "max": 284.4
+        }
+      },
+      "desktop": {
+        "performance": {
+          "min": 99,
+          "median": 99,
+          "max": 100
+        },
+        "accessibility": {
+          "min": 100,
+          "median": 100,
+          "max": 100
+        },
+        "bestPractices": {
+          "min": 96,
+          "median": 96,
+          "max": 96
+        },
+        "seo": {
+          "min": 100,
+          "median": 100,
+          "max": 100
+        },
+        "lcpMs": {
+          "min": 687,
+          "median": 847,
+          "max": 847
+        },
+        "cls": {
+          "min": 0,
+          "median": 0,
+          "max": 0
+        },
+        "tbtMs": {
+          "min": 0,
+          "median": 0,
+          "max": 0
+        },
+        "fcpMs": {
+          "min": 338,
+          "median": 338,
+          "max": 338
+        },
+        "siMs": {
+          "min": 524,
+          "median": 583,
+          "max": 584
+        },
+        "ttfbMs": {
+          "min": 8,
+          "median": 8,
+          "max": 9
+        },
+        "jsExecutionMs": {
+          "min": 235,
+          "median": 248,
+          "max": 261
+        },
+        "jsTransferKB": {
+          "min": 440.7,
+          "median": 440.7,
+          "max": 440.7
+        }
+      }
+    },
+    "/knowledge/": {
+      "runsPerMode": 3,
+      "mobile": {
+        "performance": {
+          "min": 74,
+          "median": 75,
+          "max": 76
+        },
+        "accessibility": {
+          "min": 94,
+          "median": 94,
+          "max": 94
+        },
+        "bestPractices": {
+          "min": 96,
+          "median": 96,
+          "max": 96
+        },
+        "seo": {
+          "min": 100,
+          "median": 100,
+          "max": 100
+        },
+        "lcpMs": {
+          "min": 6806,
+          "median": 6983,
+          "max": 8806
+        },
+        "cls": {
+          "min": 0,
+          "median": 0,
+          "max": 0
+        },
+        "tbtMs": {
+          "min": 98,
+          "median": 100,
+          "max": 114
+        },
+        "fcpMs": {
+          "min": 1215,
+          "median": 1220,
+          "max": 1221
+        },
+        "siMs": {
+          "min": 2276,
+          "median": 2598,
+          "max": 2658
+        },
+        "ttfbMs": {
+          "min": 5,
+          "median": 8,
+          "max": 10
+        },
+        "jsExecutionMs": {
+          "min": 1062,
+          "median": 1084,
+          "max": 1088
+        },
+        "jsTransferKB": {
+          "min": 281.9,
+          "median": 281.9,
+          "max": 281.9
+        }
+      },
+      "desktop": {
+        "performance": {
+          "min": 93,
+          "median": 93,
+          "max": 94
+        },
+        "accessibility": {
+          "min": 94,
+          "median": 94,
+          "max": 94
+        },
+        "bestPractices": {
+          "min": 96,
+          "median": 96,
+          "max": 96
+        },
+        "seo": {
+          "min": 100,
+          "median": 100,
+          "max": 100
+        },
+        "lcpMs": {
+          "min": 1686,
+          "median": 1694,
+          "max": 1701
+        },
+        "cls": {
+          "min": 0,
+          "median": 0,
+          "max": 0.02
+        },
+        "tbtMs": {
+          "min": 0,
+          "median": 0,
+          "max": 0
+        },
+        "fcpMs": {
+          "min": 337,
+          "median": 338,
+          "max": 341
+        },
+        "siMs": {
+          "min": 620,
+          "median": 669,
+          "max": 745
+        },
+        "ttfbMs": {
+          "min": 5,
+          "median": 5,
+          "max": 6
+        },
+        "jsExecutionMs": {
+          "min": 234,
+          "median": 258,
+          "max": 281
+        },
+        "jsTransferKB": {
+          "min": 438.2,
+          "median": 438.2,
+          "max": 438.2
+        }
+      }
+    },
+    "/knowledge/power-of-compounding-in-mutual-funds/": {
+      "runsPerMode": 3,
+      "mobile": {
+        "performance": {
+          "min": 75,
+          "median": 75,
+          "max": 76
+        },
+        "accessibility": {
+          "min": 98,
+          "median": 98,
+          "max": 98
+        },
+        "bestPractices": {
+          "min": 96,
+          "median": 96,
+          "max": 96
+        },
+        "seo": {
+          "min": 100,
+          "median": 100,
+          "max": 100
+        },
+        "lcpMs": {
+          "min": 6772,
+          "median": 6774,
+          "max": 6849
+        },
+        "cls": {
+          "min": 0,
+          "median": 0,
+          "max": 0
+        },
+        "tbtMs": {
+          "min": 115,
+          "median": 137,
+          "max": 138
+        },
+        "fcpMs": {
+          "min": 1214,
+          "median": 1216,
+          "max": 1216
+        },
+        "siMs": {
+          "min": 1575,
+          "median": 2298,
+          "max": 2339
+        },
+        "ttfbMs": {
+          "min": 4,
+          "median": 7,
+          "max": 7
+        },
+        "jsExecutionMs": {
+          "min": 976,
+          "median": 1052,
+          "max": 1084
+        },
+        "jsTransferKB": {
+          "min": 281.9,
+          "median": 281.9,
+          "max": 281.9
+        }
+      },
+      "desktop": {
+        "performance": {
+          "min": 97,
+          "median": 98,
+          "max": 98
+        },
+        "accessibility": {
+          "min": 98,
+          "median": 98,
+          "max": 98
+        },
+        "bestPractices": {
+          "min": 96,
+          "median": 96,
+          "max": 96
+        },
+        "seo": {
+          "min": 100,
+          "median": 100,
+          "max": 100
+        },
+        "lcpMs": {
+          "min": 1067,
+          "median": 1076,
+          "max": 1287
+        },
+        "cls": {
+          "min": 0,
+          "median": 0.06,
+          "max": 0.06
+        },
+        "tbtMs": {
+          "min": 0,
+          "median": 0,
+          "max": 0
+        },
+        "fcpMs": {
+          "min": 337,
+          "median": 338,
+          "max": 345
+        },
+        "siMs": {
+          "min": 568,
+          "median": 648,
+          "max": 712
+        },
+        "ttfbMs": {
+          "min": 6,
+          "median": 6,
+          "max": 6
+        },
+        "jsExecutionMs": {
+          "min": 205,
+          "median": 221,
+          "max": 225
+        },
+        "jsTransferKB": {
+          "min": 438.2,
+          "median": 438.2,
+          "max": 438.2
+        }
+      }
+    },
+    "/contact/": {
+      "runsPerMode": 3,
+      "mobile": {
+        "performance": {
+          "min": 83,
+          "median": 88,
+          "max": 89
+        },
+        "accessibility": {
+          "min": 100,
+          "median": 100,
+          "max": 100
+        },
+        "bestPractices": {
+          "min": 96,
+          "median": 96,
+          "max": 96
+        },
+        "seo": {
+          "min": 100,
+          "median": 100,
+          "max": 100
+        },
+        "lcpMs": {
+          "min": 1219,
+          "median": 1219,
+          "max": 1223
+        },
+        "cls": {
+          "min": 0,
+          "median": 0,
+          "max": 0
+        },
+        "tbtMs": {
+          "min": 426,
+          "median": 481,
+          "max": 644
+        },
+        "fcpMs": {
+          "min": 1219,
+          "median": 1219,
+          "max": 1223
+        },
+        "siMs": {
+          "min": 2432,
+          "median": 2444,
+          "max": 2725
+        },
+        "ttfbMs": {
+          "min": 6,
+          "median": 7,
+          "max": 7
+        },
+        "jsExecutionMs": {
+          "min": 1693,
+          "median": 1704,
+          "max": 2130
+        },
+        "jsTransferKB": {
+          "min": 610.7,
+          "median": 610.8,
+          "max": 610.8
+        }
+      },
+      "desktop": {
+        "performance": {
+          "min": 97,
+          "median": 100,
+          "max": 100
+        },
+        "accessibility": {
+          "min": 100,
+          "median": 100,
+          "max": 100
+        },
+        "bestPractices": {
+          "min": 96,
+          "median": 96,
+          "max": 96
+        },
+        "seo": {
+          "min": 100,
+          "median": 100,
+          "max": 100
+        },
+        "lcpMs": {
+          "min": 341,
+          "median": 347,
+          "max": 1261
+        },
+        "cls": {
+          "min": 0,
+          "median": 0,
+          "max": 0.04
+        },
+        "tbtMs": {
+          "min": 21,
+          "median": 22,
+          "max": 23
+        },
+        "fcpMs": {
+          "min": 341,
+          "median": 347,
+          "max": 350
+        },
+        "siMs": {
+          "min": 699,
+          "median": 711,
+          "max": 735
+        },
+        "ttfbMs": {
+          "min": 5,
+          "median": 6,
+          "max": 6
+        },
+        "jsExecutionMs": {
+          "min": 374,
+          "median": 392,
+          "max": 420
+        },
+        "jsTransferKB": {
+          "min": 762.5,
+          "median": 762.5,
+          "max": 762.5
+        }
+      }
+    }
+  }
+}

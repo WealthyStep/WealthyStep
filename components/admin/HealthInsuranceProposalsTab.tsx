@@ -305,7 +305,9 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
   }, [authToken, searchQuery, policyTypeFilter, handleSessionExpired, showFeedback, onTotalCountChange]);
 
   useEffect(() => {
-    fetchProposals();
+    queueMicrotask(() => {
+      void fetchProposals();
+    });
   }, [fetchProposals]);
 
   // Real-time Supabase subscription (updates only on actual DB changes; no periodic auto-refresh)

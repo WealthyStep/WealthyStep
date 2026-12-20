@@ -1,6 +1,6 @@
 "use client";
 
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 
 export interface ExcelSection {
   title: string;
@@ -23,19 +23,28 @@ export interface ExportRecordExcelOptions {
   coveredKeys?: string[];
 }
 
+function neutralizeFormulaString(str: string): string {
+  if (/^[=+\-@\t\r]/.test(str) && str !== "—") {
+    return `'${str}`;
+  }
+  return str;
+}
+
 function formatCellValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (Array.isArray(value)) {
     if (value.length === 0) return "None";
-    return value
-      .map((item) => (typeof item === "object" && item !== null ? JSON.stringify(item) : String(item)))
-      .join(", ");
+    return neutralizeFormulaString(
+      value
+        .map((item) => (typeof item === "object" && item !== null ? JSON.stringify(item) : String(item)))
+        .join(", ")
+    );
   }
   if (typeof value === "object") {
-    return JSON.stringify(value);
+    return neutralizeFormulaString(JSON.stringify(value));
   }
-  return String(value);
+  return neutralizeFormulaString(String(value));
 }
 
 function sanitizeFilePart(input: string): string {
@@ -88,6 +97,7 @@ export async function exportRecordToExcel({
   if (isExportingExcel) return;
   isExportingExcel = true;
   try {
+  const ExcelJS = (await import("exceljs")).default;
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Wealthy Step Admin";
   workbook.created = new Date();
@@ -240,6 +250,7 @@ export async function exportListToExcel({
   if (isExportingExcel) return;
   isExportingExcel = true;
   try {
+    const ExcelJS = (await import("exceljs")).default;
     const workbook = new ExcelJS.Workbook();
     workbook.creator = "Wealthy Step Admin";
     workbook.created = new Date();

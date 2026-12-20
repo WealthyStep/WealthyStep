@@ -15,7 +15,17 @@ const EXCLUDED_PATHS = new Set([
   "not-found",
   "loading",
   "error",
+  // Redirect / duplicate legacy routes excluded from XML sitemap
+  "insurance-form",
+  "life-insurance-details",
+  "feedback",
+  "investments",
+  "insurance",
+  "gift-city",
+  "presentation",
 ]);
+
+const STATIC_LAST_MODIFIED = new Date("2026-12-19T00:00:00.000Z");
 
 /**
  * Automated filesystem route scanner that traverses the app/ folder
@@ -98,7 +108,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
       return {
         url: getCanonicalUrl(routePath),
-        lastModified: new Date(),
+        lastModified: STATIC_LAST_MODIFIED,
         changeFrequency: matchedSeo?.changeFrequency || "monthly",
         priority: matchedSeo?.priority || (routePath === "/" ? 1.0 : 0.7),
       };

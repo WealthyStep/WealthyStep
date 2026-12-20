@@ -17,9 +17,13 @@ export interface AuditLogEntry {
 let lastPruneTime = 0;
 const PRUNE_INTERVAL_MS = 6 * 60 * 60 * 1000; // Run background prune at most once every 6 hours
 
+const PROTECTED_FORM_ACTIONS =
+  "(LIFE_INSURANCE_PROPOSAL_SUBMITTED,HEALTH_INSURANCE_PROPOSAL,HEALTH_INSURANCE_PROPOSAL_RECEIVED,BSE_STAR_MF_APPLICATION_SUBMITTED,MUTUAL_FUNDS_ACCOUNT_SUBMITTED,PARTICIPANT_SUBMISSION)";
+
 /**
  * Automatically purges old audit logs, expired/verified OTP requests, and expired sessions
  * to keep database storage clean, secure, and well within the free 500MB tier forever.
+ * Never deletes form submission fallback records stored in audit_logs.
  */
 export async function pruneOldAuditLogs(retentionDays: number = 30): Promise<{
   deletedAuditLogs: number;
@@ -35,9 +39,13 @@ export async function pruneOldAuditLogs(retentionDays: number = 30): Promise<{
     let sessionCount = 0;
 
     if (retentionDays === 0) {
-      // 100% Complete Wipe: Delete ALL audit records, ALL OTP requests, and ALL sessions
+      // Wipe non-submission audit records, ALL OTP requests, and ALL sessions
       const [auditRes, otpRes, sessionRes] = await Promise.all([
-        supabaseServer.from("audit_logs").delete({ count: "exact" }).lte("created_at", nowIso),
+        supabaseServer
+          .from("audit_logs")
+          .delete({ count: "exact" })
+          .lte("created_at", nowIso)
+          .not("action", "in", PROTECTED_FORM_ACTIONS),
         supabaseServer.from("otp_requests").delete({ count: "exact" }).lte("created_at", nowIso),
         supabaseServer.from("verified_sessions").delete({ count: "exact" }).lte("created_at", nowIso),
       ]);
@@ -46,10 +54,14 @@ export async function pruneOldAuditLogs(retentionDays: number = 30): Promise<{
       otpCount = otpRes.count || 0;
       sessionCount = sessionRes.count || 0;
     } else {
-      // Aged Retention: Delete audit logs older than cutoff, plus ALL expired/consumed OTPs and sessions
+      // Aged Retention: Delete audit logs older than cutoff (excluding form submissions), plus ALL expired/consumed OTPs and sessions
       const [auditRes, expiredOtpRes, verifiedOtpRes, expiredSessionRes] = await Promise.all([
-        // 1. Audit logs older than cutoff date
-        supabaseServer.from("audit_logs").delete({ count: "exact" }).lt("created_at", cutoffDate),
+        // 1. Audit logs older than cutoff date (protecting form submission records)
+        supabaseServer
+          .from("audit_logs")
+          .delete({ count: "exact" })
+          .lt("created_at", cutoffDate)
+          .not("action", "in", PROTECTED_FORM_ACTIONS),
         // 2. OTPs that are past their 5-minute expiry time
         supabaseServer.from("otp_requests").delete({ count: "exact" }).lt("expires_at", nowIso),
         // 3. OTPs that were already verified/used

@@ -7,6 +7,7 @@ import { ServiceHero } from "@/components/services/ServiceHero";
 import { ServiceFaq } from "@/components/services/ServiceFaq";
 import { ServiceCta } from "@/components/services/ServiceCta";
 import { constructMetadata } from "@/lib/seo";
+import { JsonLd, getBreadcrumbSchema, getServiceSchema } from "@/components/seo/json-ld";
 
 export const metadata: Metadata = constructMetadata({
   path: "/services/investments/indian-investments/",
@@ -45,12 +46,27 @@ const faqs = [
 export default function IndianInvestmentsPage() {
   return (
     <>
+      <JsonLd
+        data={[
+          getServiceSchema({
+            name: "Indian Investments — Mutual Funds & SIF",
+            description:
+              "Discover mutual funds, SIP, and Specialized Investment Funds (SIF) across India's domestic financial markets with Wealthy Step, AMFI Registered Mutual Fund Distributor.",
+            path: "/services/investments/indian-investments/",
+            serviceType: "Mutual Fund & SIF Distribution",
+          }),
+          getBreadcrumbSchema([
+            { name: "Home", path: "/" },
+            { name: "Indian Investments", path: "/services/investments/indian-investments/" },
+          ]),
+        ]}
+      />
       {/* ── Core Pathways (Mutual Funds & SIF) on Top ── */}
       <section className="pt-8 pb-12 md:pt-10 md:pb-16 bg-white">
         <div className="container mx-auto max-w-[1240px] px-4 sm:px-6">
           
           <div className="text-center max-w-2xl mx-auto mb-6 sm:mb-8">
-            <span className="text-xs font-bold text-emerald-600 uppercase tracking-wider block mb-1">
+            <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider block mb-1">
               Core Offering
             </span>
             <h2 className="text-2xl sm:text-3xl font-black text-navy font-heading mb-2">

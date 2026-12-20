@@ -14,6 +14,7 @@ import {
   PiggyBank 
 } from "lucide-react";
 import { constructMetadata, ROUTES_SEO } from "@/lib/seo";
+import { JsonLd, getBreadcrumbSchema, getFinancialPlatformSchema } from "@/components/seo/json-ld";
 
 const SipCalculator = dynamic(() => import('@/components/calculators/SipCalculator').then(mod => mod.SipCalculator));
 const LumpsumCalculator = dynamic(() => import('@/components/calculators/LumpsumCalculator').then(mod => mod.LumpsumCalculator));
@@ -43,7 +44,16 @@ const CALCULATORS = [
 
 export default function GoalCalculatorsPage() {
   return (
-    <main className="bg-[#F8FAFC] min-h-screen pb-10">
+    <div className="bg-[#F8FAFC] min-h-screen pb-10">
+      <JsonLd
+        data={[
+          getFinancialPlatformSchema(),
+          getBreadcrumbSchema([
+            { name: "Home", path: "/" },
+            { name: "Goal Calculators", path: "/goal-calculators/" },
+          ]),
+        ]}
+      />
       
       {/* ── Compact, High-Impact Header Strip (Zero Wasted Space) ── */}
       <section className="bg-white border-b border-gray-200/80 pt-3 pb-3 px-4 shadow-2xs relative z-20">
@@ -148,16 +158,25 @@ export default function GoalCalculatorsPage() {
 
           </Tabs>
 
-          {/* Statutory Calculator Disclaimer */}
-          <div className="mt-6 p-4 bg-white rounded-2xl border border-gray-200/80 text-center max-w-4xl mx-auto shadow-2xs">
-            <p className="text-[11px] sm:text-xs text-gray-500 leading-relaxed">
-              <strong className="text-navy">Regulatory Notice:</strong> Calculator illustrations are provided for informational and financial scenario planning only, assuming a hypothetical constant rate of return. Mutual Fund investments are subject to market risks, read all scheme related documents carefully. Past performance may or may not be sustained in the future and does not guarantee future results.
-            </p>
+          {/* Crawlable Methodology, Formula Assumptions & Statutory Calculator Disclaimer */}
+          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-4 max-w-5xl mx-auto">
+            <div className="p-5 bg-white rounded-2xl border border-gray-200/80 shadow-2xs">
+              <h2 className="text-sm font-black text-navy mb-2">How These Calculators Work</h2>
+              <p className="text-xs text-gray-600 leading-relaxed">
+                SIP, Step-Up SIP, Lumpsum, SWP, Retirement, and Education projections use standard compound-interest time-value-of-money formulas assuming a constant annualized rate of return compounded monthly or annually. Actual mutual fund returns fluctuate with market conditions, expense ratios, and tax treatment.
+              </p>
+            </div>
+            <div className="p-5 bg-white rounded-2xl border border-gray-200/80 shadow-2xs">
+              <h2 className="text-sm font-black text-navy mb-2">Regulatory &amp; Illustrative Disclosure</h2>
+              <p className="text-xs text-gray-600 leading-relaxed">
+                Calculator outputs are illustrative only and do not represent promised or guaranteed returns. Mutual Fund investments are subject to market risks, read all scheme related documents carefully. Wealthy Step (ARN-322891) is an AMFI Registered Mutual Fund Distributor.
+              </p>
+            </div>
           </div>
 
         </div>
       </section>
 
-    </main>
+    </div>
   );
 }

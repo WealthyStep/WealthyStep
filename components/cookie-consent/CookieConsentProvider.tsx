@@ -26,16 +26,18 @@ export function CookieConsentProvider({ children }: { children: ReactNode }) {
   const [hasInitialized, setHasInitialized] = useState(false);
 
   useEffect(() => {
-    // Load state from local storage on mount
-    const stored = getStoredConsent();
-    setConsentState(stored);
-    
-    // Show banner if no custom choice has been made
-    if (!stored.isCustomized) {
-      setIsBannerVisible(true);
-    }
-    
-    setHasInitialized(true);
+    queueMicrotask(() => {
+      // Load state from local storage on mount
+      const stored = getStoredConsent();
+      setConsentState(stored);
+
+      // Show banner if no custom choice has been made
+      if (!stored.isCustomized) {
+        setIsBannerVisible(true);
+      }
+
+      setHasInitialized(true);
+    });
   }, []);
 
   const handleUpdateConsent = (newPreferences: CookiePreferences) => {

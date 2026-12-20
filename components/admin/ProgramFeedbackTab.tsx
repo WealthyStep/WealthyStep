@@ -240,13 +240,14 @@ export function ProgramFeedbackTab({
 
   // Callback refs to prevent unnecessary re-fetches
   const showFeedbackRef = React.useRef(showFeedback);
-  showFeedbackRef.current = showFeedback;
-
   const onTotalCountChangeRef = React.useRef(onTotalCountChange);
-  onTotalCountChangeRef.current = onTotalCountChange;
-
   const handleSessionExpiredRef = React.useRef(handleSessionExpired);
-  handleSessionExpiredRef.current = handleSessionExpired;
+
+  useEffect(() => {
+    showFeedbackRef.current = showFeedback;
+    onTotalCountChangeRef.current = onTotalCountChange;
+    handleSessionExpiredRef.current = handleSessionExpired;
+  }, [showFeedback, onTotalCountChange, handleSessionExpired]);
 
   const SQL_MIGRATION_TEXT = `-- Run this in your Supabase Dashboard > SQL Editor:
 CREATE TABLE IF NOT EXISTS public.program_participants (
@@ -334,7 +335,9 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
   }, [authToken, searchQuery, occupationFilter, interestFilter]);
 
   useEffect(() => {
-    fetchParticipants();
+    queueMicrotask(() => {
+      void fetchParticipants();
+    });
   }, [fetchParticipants]);
 
   // Real-time Supabase subscription (silent updates on actual DB changes; no periodic auto-refresh)
@@ -852,7 +855,6 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
           <div className="bg-white p-3.5 rounded-2xl shadow-2xl border-4 border-[#84BD3C] flex flex-col items-center justify-center shrink-0">
             {qrDataUrl ? (
               <div className="relative">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={qrDataUrl}
                   alt="Participant Details Form QR Code"
@@ -860,7 +862,6 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
                 />
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                   <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-white p-1.5 border-2 border-[#84BD3C] flex items-center justify-center shadow-lg">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src="/icon.png"
                       alt="Wealthy Step Icon"
@@ -1237,7 +1238,6 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
             <div className="p-6 bg-white rounded-3xl shadow-2xl border-8 border-[#84BD3C] inline-block mx-auto mt-4">
               {qrDataUrl && (
                 <div className="relative">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={qrDataUrl}
                     alt="Presentation QR Code"
@@ -1245,7 +1245,6 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
                   />
                   <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                     <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-white p-2.5 border-4 border-[#84BD3C] flex items-center justify-center shadow-2xl">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src="/icon.png"
                         alt="Wealthy Step Icon"

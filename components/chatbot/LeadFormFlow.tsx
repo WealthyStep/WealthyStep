@@ -38,7 +38,6 @@ export const LeadFormFlow: React.FC<LeadFormFlowProps> = ({ onSuccess, onCancel 
 
   const validateField = (field: keyof LeadData, value: string) => {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const schema = leadDataSchema.pick({ [field]: true } as any);
       schema.parse({ [field]: value });
       return true;

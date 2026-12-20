@@ -6,6 +6,7 @@ import { ServiceHero } from "@/components/services/ServiceHero";
 import { ServiceFaq } from "@/components/services/ServiceFaq";
 import { ServiceCta } from "@/components/services/ServiceCta";
 import { constructMetadata } from "@/lib/seo";
+import { JsonLd, getBreadcrumbSchema, getServiceSchema } from "@/components/seo/json-ld";
 
 export const metadata: Metadata = constructMetadata({
   path: "/services/insurance/retail-insurance/",
@@ -43,6 +44,21 @@ const faqs = [
 export default function RetailInsurancePage() {
   return (
     <>
+      <JsonLd
+        data={[
+          getServiceSchema({
+            name: "Retail & Specialised Health Insurance",
+            description:
+              "Individual and family floater health insurance, pure term life insurance, and Specialised Health Cover for pre-existing and chronic medical conditions.",
+            path: "/services/insurance/retail-insurance/",
+            serviceType: "Retail Health, Life & Specialised Health Insurance",
+          }),
+          getBreadcrumbSchema([
+            { name: "Home", path: "/" },
+            { name: "Retail Insurance", path: "/services/insurance/retail-insurance/" },
+          ]),
+        ]}
+      />
       <ServiceHero
         badge="Retail Insurance Solutions"
         badgeIcon={HeartPulse}

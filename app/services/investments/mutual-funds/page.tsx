@@ -7,6 +7,7 @@ import { ServiceHero } from "@/components/services/ServiceHero";
 import { ServiceFaq } from "@/components/services/ServiceFaq";
 import { ServiceCta } from "@/components/services/ServiceCta";
 import { constructMetadata } from "@/lib/seo";
+import { JsonLd, getBreadcrumbSchema, getServiceSchema } from "@/components/seo/json-ld";
 
 export const metadata: Metadata = constructMetadata({
   path: "/services/investments/mutual-funds/",
@@ -50,6 +51,22 @@ const faqs = [
 export default function MutualFundsPage() {
   return (
     <>
+      <JsonLd
+        data={[
+          getServiceSchema({
+            name: "Mutual Funds & SIP Investment Support",
+            description:
+              "Explore equity, debt, hybrid, and ELSS mutual fund schemes and Systematic Investment Plans (SIP) with Wealthy Step (AMFI ARN-322891).",
+            path: "/services/investments/mutual-funds/",
+            serviceType: "AMFI Registered Mutual Fund Distribution",
+          }),
+          getBreadcrumbSchema([
+            { name: "Home", path: "/" },
+            { name: "Indian Investments", path: "/services/investments/indian-investments/" },
+            { name: "Mutual Funds", path: "/services/investments/mutual-funds/" },
+          ]),
+        ]}
+      />
       <ServiceHero
         badge="AMFI Registered MFD"
         badgeIcon={Wallet}
@@ -75,7 +92,7 @@ export default function MutualFundsPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             
             <div className="lg:col-span-7">
-              <span className="text-xs font-bold text-emerald-600 uppercase tracking-wider block mb-2">
+              <span className="text-xs font-bold text-emerald-700 uppercase tracking-wider block mb-2">
                 Disciplined Wealth Accumulation
               </span>
               <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-navy font-heading leading-tight mb-4">
@@ -117,7 +134,7 @@ export default function MutualFundsPage() {
                       <span className="text-xs font-black tracking-wide block">Disciplined Compounding</span>
                       <span className="text-[10px] text-emerald-200">Systematic Rupee Cost Averaging</span>
                     </div>
-                    <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500 text-white shadow-xs">
+                    <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-700 text-white shadow-xs">
                       SIP &amp; Lump Sum
                     </span>
                   </div>

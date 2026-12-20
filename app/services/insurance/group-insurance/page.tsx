@@ -5,6 +5,7 @@ import { ServiceHero } from "@/components/services/ServiceHero";
 import { ServiceFaq } from "@/components/services/ServiceFaq";
 import { ServiceCta } from "@/components/services/ServiceCta";
 import { constructMetadata } from "@/lib/seo";
+import { JsonLd, getBreadcrumbSchema, getServiceSchema } from "@/components/seo/json-ld";
 
 export const metadata: Metadata = constructMetadata({
   path: "/services/insurance/group-insurance/",
@@ -42,6 +43,21 @@ const faqs = [
 export default function GroupInsurancePage() {
   return (
     <>
+      <JsonLd
+        data={[
+          getServiceSchema({
+            name: "Group & Corporate Employee Insurance",
+            description:
+              "Group Health Insurance (GHI), Group Term Life (GTL), and Group Personal Accident (GPA) coverage for corporate employees and organisations in Hyderabad and across India.",
+            path: "/services/insurance/group-insurance/",
+            serviceType: "Corporate Group Insurance",
+          }),
+          getBreadcrumbSchema([
+            { name: "Home", path: "/" },
+            { name: "Group Insurance", path: "/services/insurance/group-insurance/" },
+          ]),
+        ]}
+      />
       <ServiceHero
         badge="Corporate &amp; Enterprise Solutions"
         badgeIcon={Users}

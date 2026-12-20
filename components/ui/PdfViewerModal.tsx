@@ -35,46 +35,53 @@ export function PdfViewerModal({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const internalBlobUrlRef = React.useRef<string | null>(null);
 
   // Manage in-memory blob URL lifecycle safely
   useEffect(() => {
     if (!isOpen) {
-      if (internalBlobUrl && !providedBlobUrl) {
-        URL.revokeObjectURL(internalBlobUrl);
+      if (internalBlobUrlRef.current && !providedBlobUrl) {
+        URL.revokeObjectURL(internalBlobUrlRef.current);
+        internalBlobUrlRef.current = null;
       }
-      setInternalBlobUrl(null);
-      setIsLoading(true);
-      setErrorMsg(null);
-      setIsFullscreen(false);
+      queueMicrotask(() => {
+        setInternalBlobUrl(null);
+        setIsLoading(true);
+        setErrorMsg(null);
+        setIsFullscreen(false);
+      });
       document.body.style.overflow = "unset";
       return;
     }
 
     document.body.style.overflow = "hidden";
-    setIsLoading(true);
-    setErrorMsg(null);
+    queueMicrotask(() => {
+      setIsLoading(true);
+      setErrorMsg(null);
 
-    if (providedBlobUrl) {
-      setInternalBlobUrl(providedBlobUrl);
-      setIsLoading(false);
-      return;
-    }
-
-    if (pdfData && pdfData.byteLength > 0) {
-      try {
-        const blob = new Blob([pdfData], { type: "application/pdf" });
-        const url = URL.createObjectURL(blob);
-        setInternalBlobUrl(url);
+      if (providedBlobUrl) {
+        setInternalBlobUrl(providedBlobUrl);
         setIsLoading(false);
-      } catch (err: any) {
-        console.error("Failed to generate PDF blob URL:", err);
-        setErrorMsg("Unable to format document for display.");
+        return;
+      }
+
+      if (pdfData && pdfData.byteLength > 0) {
+        try {
+          const blob = new Blob([pdfData], { type: "application/pdf" });
+          const url = URL.createObjectURL(blob);
+          internalBlobUrlRef.current = url;
+          setInternalBlobUrl(url);
+          setIsLoading(false);
+        } catch (err: any) {
+          console.error("Failed to generate PDF blob URL:", err);
+          setErrorMsg("Unable to format document for display.");
+          setIsLoading(false);
+        }
+      } else {
+        setErrorMsg("No document data received.");
         setIsLoading(false);
       }
-    } else {
-      setErrorMsg("No document data received.");
-      setIsLoading(false);
-    }
+    });
 
     return () => {
       document.body.style.overflow = "unset";

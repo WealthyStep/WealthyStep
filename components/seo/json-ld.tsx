@@ -24,7 +24,7 @@ export function getOrganizationSchema() {
 
   return {
     "@context": "https://schema.org",
-    "@type": ["Organization", "FinancialService", "Corporation"],
+    "@type": ["Organization", "FinancialService"],
     "@id": `${siteUrl}/#organization`,
     name: SITE_CONFIG.name,
     legalName: SITE_CONFIG.legalName,
@@ -97,9 +97,9 @@ export function getOrganizationSchema() {
       },
     ],
     sameAs: [
-      "https://www.linkedin.com/company/wealthystep",
-      "https://twitter.com/wealthystep",
-      "https://www.instagram.com/wealthystep",
+      "https://x.com/Wealthy_Step",
+      "https://www.youtube.com/@WealthyStep",
+      "https://www.instagram.com/wealthy.step/",
     ],
   };
 }
@@ -250,9 +250,9 @@ export function getLocalBusinessSchema() {
       { "@type": "Country", name: "India" },
     ],
     sameAs: [
-      "https://www.linkedin.com/company/wealthystep",
-      "https://twitter.com/wealthystep",
-      "https://www.instagram.com/wealthystep",
+      "https://x.com/Wealthy_Step",
+      "https://www.youtube.com/@WealthyStep",
+      "https://www.instagram.com/wealthy.step/",
     ],
     parentOrganization: {
       "@id": `${siteUrl}/#organization`,
@@ -329,19 +329,52 @@ export function getFaqSchema(faqs: { question: string; answer: string }[]) {
 }
 
 /**
+ * Generates Schema.org Service Schema connected to Organization @id
+ */
+export function getServiceSchema(service: {
+  name: string;
+  description: string;
+  path: string;
+  serviceType: string;
+}) {
+  const siteUrl = SITE_CONFIG.siteUrl;
+  const url = getCanonicalUrl(service.path);
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    "@id": `${url}#service`,
+    name: service.name,
+    description: service.description,
+    serviceType: service.serviceType,
+    url,
+    provider: {
+      "@id": `${siteUrl}/#organization`,
+    },
+    areaServed: [
+      { "@type": "City", name: "Hyderabad" },
+      { "@type": "State", name: "Telangana" },
+      { "@type": "Country", name: "India" },
+    ],
+  };
+}
+
+/**
  * Generates Schema.org Article / BlogPosting Schema
  */
 export function getArticleSchema(article: {
   title: string;
   excerpt: string;
   slug: string;
+  basePath?: "/blogs" | "/knowledge";
   image?: string;
   date: string;
   updatedAt?: string;
   author?: string;
 }) {
   const siteUrl = SITE_CONFIG.siteUrl;
-  const canonicalUrl = getCanonicalUrl(`/blogs/${article.slug}/`);
+  const prefix = article.basePath || "/blogs";
+  const canonicalUrl = getCanonicalUrl(`${prefix}/${article.slug}/`);
 
   return {
     "@context": "https://schema.org",
@@ -381,7 +414,6 @@ export function GlobalStructuredData() {
     getSiteNavigationSchema(),
     getItemListSchema(),
     getLocalBusinessSchema(),
-    getFinancialPlatformSchema(),
   ];
 
   return <JsonLd data={schemas} />;

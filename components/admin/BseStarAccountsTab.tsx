@@ -273,7 +273,9 @@ export function BseStarAccountsTab({
   };
 
   useEffect(() => {
-    fetchAccounts();
+    queueMicrotask(() => {
+      void fetchAccounts();
+    });
   }, [fetchAccounts]);
 
   // Real-time Supabase subscription (updates only on actual DB changes; no periodic auto-refresh)
