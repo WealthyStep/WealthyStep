@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import ExcelJS from "exceljs";
+import { Workbook } from "@cj-tech-master/excelts";
 import { exportRecordToExcel, exportListToExcel } from "@/lib/admin-excel-export";
 
 describe("Admin Excel Export (ExcelJS) Regression Suite", () => {
@@ -71,7 +71,7 @@ describe("Admin Excel Export (ExcelJS) Regression Suite", () => {
     expect(bytes[1]).toBe(0x4b);
 
     // Parse back using ExcelJS to verify structure and preserved fields
-    const parsedWorkbook = new ExcelJS.Workbook();
+    const parsedWorkbook = new Workbook();
     await parsedWorkbook.xlsx.load(arrayBuf);
     const mainSheet = parsedWorkbook.getWorksheet("Client Details");
     const docsSheet = parsedWorkbook.getWorksheet("Uploaded Documents");
@@ -104,7 +104,7 @@ describe("Admin Excel Export (ExcelJS) Regression Suite", () => {
     expect(clickSpy).toHaveBeenCalledTimes(1);
     const blob = createObjectUrlSpy.mock.calls[0][0] as Blob;
     const arrayBuf = await blob.arrayBuffer();
-    const parsedWorkbook = new ExcelJS.Workbook();
+    const parsedWorkbook = new Workbook();
     await parsedWorkbook.xlsx.load(arrayBuf);
     const sheet = parsedWorkbook.getWorksheet("Proposals");
     expect(sheet).toBeDefined();
