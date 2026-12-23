@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { supabaseServer } from "@/lib/supabase-server";
 import { getB2FileBytes, getB2SignedPreviewUrl } from "@/lib/b2";
+import { recordAuditLog } from "@/lib/audit";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(
   request: Request,
@@ -24,6 +27,24 @@ export async function GET(
     if (error || !doc) {
       return NextResponse.json({ error: "Document not found." }, { status: 404 });
     }
+
+    const ipAddress =
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      request.headers.get("x-real-ip") ||
+      "unknown";
+
+    await recordAuditLog({
+      actor: auth.user.email || "admin",
+      actorId: auth.user.id,
+      action: "DOCUMENT_PREVIEWED",
+      module: "client_vault",
+      targetType: "document",
+      targetId: doc.id,
+      result: "success",
+      ipAddress,
+      userAgent: request.headers.get("user-agent"),
+      details: { clientId: doc.client_id, title: doc.title, mode: isStream ? "stream" : "signed_url" },
+    });
 
     // Direct Binary Stream mode (same-origin, 0 frame restriction)
     if (isStream) {

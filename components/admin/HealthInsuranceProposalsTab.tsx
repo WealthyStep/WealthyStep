@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { InsuredMember } from "@/lib/health-insurance-validation";
 import { supabaseBrowser } from "@/lib/supabase-browser";
+import { adminFetch } from "@/lib/admin-fetch";
 import {
   DateFilterControls,
   DateFilterValue,
@@ -42,6 +43,8 @@ import {
 import { exportRecordToExcel, exportListToExcel } from "@/lib/admin-excel-export";
 import { StatusMultiSelectFilter } from "./StatusMultiSelectFilter";
 import { InlineNotesCell } from "./InlineNotesCell";
+import { maskPan, maskAadhaar, maskBankAccount } from "@/lib/pii-mask";
+import { SensitiveFieldToggle } from "./SensitiveFieldToggle";
 
 export interface HealthProposalRecord {
   id: string;
@@ -146,6 +149,7 @@ export function HealthInsuranceProposalsTab({
 }: HealthInsuranceProposalsTabProps) {
   const [proposals, setProposals] = useState<HealthProposalRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [metrics, setMetrics] = useState({
     total: 0,
     newCount: 0,
@@ -172,6 +176,8 @@ export function HealthInsuranceProposalsTab({
 
   // Modals
   const [viewingProposal, setViewingProposal] = useState<HealthProposalRecord | null>(null);
+  const [isPiiRevealed, setIsPiiRevealed] = useState(false);
+  const [isRevealingPii, setIsRevealingPii] = useState(false);
   const [activeProposalForNotes, setActiveProposalForNotes] = useState<HealthProposalRecord | null>(null);
   const [noteContent, setNoteContent] = useState("");
   const [noteStatus, setNoteStatus] = useState("New");
@@ -255,8 +261,8 @@ CREATE INDEX IF NOT EXISTS idx_health_proposals_status ON public.health_insuranc
 CREATE INDEX IF NOT EXISTS idx_health_proposals_pan ON public.health_insurance_proposals(proposer_pan);
 CREATE INDEX IF NOT EXISTS idx_health_proposals_mobile ON public.health_insurance_proposals(proposer_mobile);
 
-GRANT USAGE ON SCHEMA public TO postgres, anon, authenticated, service_role;
-GRANT ALL ON TABLE public.health_insurance_proposals TO postgres, anon, authenticated, service_role;
+REVOKE ALL ON TABLE public.health_insurance_proposals FROM anon, authenticated;
+GRANT ALL ON TABLE public.health_insurance_proposals TO postgres, service_role;
 ALTER TABLE public.health_insurance_proposals ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Service role full access on health_insurance_proposals" ON public.health_insurance_proposals;
 CREATE POLICY "Service role full access on health_insurance_proposals" ON public.health_insurance_proposals FOR ALL TO service_role USING (true) WITH CHECK (true);`;
@@ -294,11 +300,14 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to load proposals");
 
+      setFetchError(null);
       setProposals(data.proposals || []);
       if (data.metrics) setMetrics(data.metrics);
       if (onTotalCountChange) onTotalCountChange(data.proposals?.length || 0);
     } catch (err: any) {
-      if (!isSilent) showFeedback("error", err.message || "Error loading proposals");
+      const msg = err.message || "Error loading proposals";
+      setFetchError(msg);
+      if (!isSilent) showFeedback("error", msg);
     } finally {
       if (!isSilent) setIsLoading(false);
     }
@@ -486,12 +495,34 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
     }
   };
 
-  // Export to CSV
-  const handleExportCsv = () => {
+  // Export to Excel (authorized server export with ?export=1 + audit log)
+  const handleExportCsv = async () => {
     if (filteredProposals.length === 0) {
       showFeedback("error", "No proposal records to export");
       return;
     }
+
+    let exportRecords = filteredProposals;
+    try {
+      const headers: Record<string, string> = {};
+      if (authToken && authToken !== "cookie-authenticated") {
+        headers["Authorization"] = `Bearer ${authToken}`;
+      }
+      const res = await adminFetch(
+        "/api/admin/insurance-proposals/?export=1",
+        { headers, cache: "no-store" },
+        authToken,
+        handleSessionExpired
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const filteredIds = new Set(filteredProposals.map((p) => p.id));
+        const unmasked = (data?.proposals || []).filter((p: HealthProposalRecord) =>
+          filteredIds.has(p.id)
+        );
+        if (unmasked.length > 0) exportRecords = unmasked;
+      }
+    } catch {}
 
     const headers = [
       "ID",
@@ -517,7 +548,7 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
       "Submission Date",
     ];
 
-    const rows = filteredProposals.map((p) => [
+    const rows = exportRecords.map((p) => [
       p.id,
       p.proposer_name,
       p.proposer_pan,
@@ -552,12 +583,60 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
       ],
       rows,
     })
-      .then(() => showFeedback("success", `Exported ${filteredProposals.length} proposals to Excel`))
+      .then(() => showFeedback("success", `Exported ${exportRecords.length} proposals to Excel`))
       .catch(() => showFeedback("error", "Failed to export Excel"));
   };
 
-  const handleExportSingleExcel = async (item: HealthProposalRecord) => {
+  const fetchFullProposal = useCallback(
+    async (
+      item: HealthProposalRecord,
+      mode: "view" | "reveal" | "export" = "view"
+    ): Promise<HealthProposalRecord> => {
+      if (mode === "view" && !(item as any).pii_masked) return item;
+      try {
+        const headers: Record<string, string> = {};
+        if (authToken && authToken !== "cookie-authenticated") {
+          headers["Authorization"] = `Bearer ${authToken}`;
+        }
+        const query = mode === "reveal" ? "?reveal=1" : mode === "export" ? "?export=1" : "";
+        const res = await adminFetch(
+          `/api/admin/insurance-proposals/${item.id}/${query}`,
+          { headers, cache: "no-store" },
+          authToken,
+          handleSessionExpired
+        );
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.proposal) return data.proposal;
+        }
+      } catch {}
+      return item;
+    },
+    [authToken, handleSessionExpired]
+  );
+
+  const handleOpenProposalDetail = async (item: HealthProposalRecord) => {
+    setIsPiiRevealed(false);
+    setViewingProposal(item);
+    const hydrated = await fetchFullProposal(item, "view");
+    setViewingProposal((prev) => (prev && prev.id === hydrated.id ? hydrated : prev));
+  };
+
+  const handleRevealProposalPii = async () => {
+    if (!viewingProposal) return;
+    setIsRevealingPii(true);
     try {
+      const full = await fetchFullProposal(viewingProposal, "reveal");
+      setViewingProposal((prev) => (prev && prev.id === full.id ? full : prev));
+      setIsPiiRevealed(true);
+    } finally {
+      setIsRevealingPii(false);
+    }
+  };
+
+  const handleExportSingleExcel = async (rawItem: HealthProposalRecord) => {
+    try {
+      const item = await fetchFullProposal(rawItem, "export");
       await exportRecordToExcel({
         fileNamePrefix: "Health_Insurance",
         clientName: item.proposer_name,
@@ -842,8 +921,21 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
                 </tr>
               ) : filteredProposals.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-10 text-gray-400">
-                    No proposals match the selected filters.
+                  <td colSpan={8} className="text-center py-10">
+                    {fetchError ? (
+                      <div className="inline-flex flex-col items-center gap-2 text-rose-700">
+                        <span className="font-bold">Failed to load proposals: {fetchError}</span>
+                        <button
+                          type="button"
+                          onClick={() => void fetchProposals()}
+                          className="px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-xs font-bold hover:bg-rose-100"
+                        >
+                          Retry Sync
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-gray-400">No proposals match the selected filters.</span>
+                    )}
                   </td>
                 </tr>
               ) : (
@@ -855,10 +947,10 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
                       <td className="py-3 px-3">
                         <div className="font-bold text-[#180D45] text-[13px]">{item.proposer_name}</div>
                         <div className="font-mono text-[10px] text-gray-500 font-semibold mt-0.5 flex flex-wrap items-center gap-1">
-                          <span className="whitespace-nowrap">PAN: {item.proposer_pan}</span>
+                          <span className="whitespace-nowrap">PAN: {maskPan(item.proposer_pan)}</span>
                           {item.proposer_aadhar && (
                             <span className="whitespace-nowrap text-sky-800 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200">
-                              Aadhaar: {item.proposer_aadhar}
+                              Aadhaar: {maskAadhaar(item.proposer_aadhar)}
                             </span>
                           )}
                         </div>
@@ -934,7 +1026,7 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => setViewingProposal(item)}
+                            onClick={() => void handleOpenProposalDetail(item)}
                             className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:text-[#180D45] hover:bg-gray-100 cursor-pointer"
                             title="View Full Proposal Details"
                           >
@@ -1047,19 +1139,35 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
               </h3>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div><span className="text-gray-500">Full Name:</span> <strong>{viewingProposal.proposer_name}</strong></div>
-                <div><span className="text-gray-500">PAN Number:</span> <strong className="font-mono bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">{viewingProposal.proposer_pan}</strong></div>
+                <div>
+                  <span className="text-gray-500">PAN Number:</span>{" "}
+                  <SensitiveFieldToggle
+                    maskedValue={maskPan(viewingProposal.proposer_pan)}
+                    fullValue={viewingProposal.proposer_pan}
+                    isRevealed={isPiiRevealed}
+                    isLoading={isRevealingPii}
+                    onReveal={() => void handleRevealProposalPii()}
+                    onHide={() => setIsPiiRevealed(false)}
+                    valueClassName="font-mono font-bold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200"
+                  />
+                </div>
                 <div><span className="text-gray-500">DOB:</span> {viewingProposal.proposer_dob}</div>
                 <div>
                   <span className="text-gray-500">Aadhaar:</span>{" "}
-                  {viewingProposal.proposer_aadhar ? (
-                    <strong className="font-mono bg-sky-50 text-sky-900 px-1.5 py-0.5 rounded border border-sky-200">
-                      {viewingProposal.proposer_aadhar.replace(/\s+/g, "").length === 12
+                  <SensitiveFieldToggle
+                    maskedValue={maskAadhaar(viewingProposal.proposer_aadhar)}
+                    fullValue={
+                      viewingProposal.proposer_aadhar &&
+                      viewingProposal.proposer_aadhar.replace(/\s+/g, "").length === 12
                         ? viewingProposal.proposer_aadhar.replace(/\s+/g, "").replace(/(\d{4})(\d{4})(\d{4})/, "$1 $2 $3")
-                        : viewingProposal.proposer_aadhar}
-                    </strong>
-                  ) : (
-                    <span className="text-gray-400 italic">Not provided</span>
-                  )}
+                        : viewingProposal.proposer_aadhar
+                    }
+                    isRevealed={isPiiRevealed}
+                    isLoading={isRevealingPii}
+                    onReveal={() => void handleRevealProposalPii()}
+                    onHide={() => setIsPiiRevealed(false)}
+                    valueClassName="font-mono font-bold bg-sky-50 text-sky-900 px-1.5 py-0.5 rounded border border-sky-200"
+                  />
                 </div>
                 <div><span className="text-gray-500">Employment:</span> {viewingProposal.employment_status}</div>
                 <div><span className="text-gray-500">Corporate Email:</span> {viewingProposal.corporate_email || "None"}</div>
@@ -1143,7 +1251,18 @@ CREATE POLICY "Service role full access on health_insurance_proposals" ON public
                 <div><span className="text-gray-500">Email:</span> {viewingProposal.nominee_email}</div>
                 <div><span className="text-gray-500">Bank Name:</span> <strong>{viewingProposal.nominee_bank_name || <span className="text-gray-400 italic font-normal">Not provided (Optional)</span>}</strong></div>
                 <div><span className="text-gray-500">A/C Holder:</span> {viewingProposal.nominee_bank_account_name || <span className="text-gray-400 italic">Not provided</span>}</div>
-                <div><span className="text-gray-500">Account Number:</span> {viewingProposal.nominee_bank_account_number ? <span className="font-mono font-bold">{viewingProposal.nominee_bank_account_number}</span> : <span className="text-gray-400 italic">Not provided</span>}</div>
+                <div>
+                  <span className="text-gray-500">Account Number:</span>{" "}
+                  <SensitiveFieldToggle
+                    maskedValue={maskBankAccount(viewingProposal.nominee_bank_account_number)}
+                    fullValue={viewingProposal.nominee_bank_account_number}
+                    isRevealed={isPiiRevealed}
+                    isLoading={isRevealingPii}
+                    onReveal={() => void handleRevealProposalPii()}
+                    onHide={() => setIsPiiRevealed(false)}
+                    valueClassName="font-mono font-bold"
+                  />
+                </div>
                 <div><span className="text-gray-500">IFSC Code:</span> {viewingProposal.nominee_bank_ifsc ? <span className="font-mono font-bold uppercase">{viewingProposal.nominee_bank_ifsc}</span> : <span className="text-gray-400 italic">Not provided</span>}</div>
                 <div className="col-span-2"><span className="text-gray-500">Nominee Address:</span> {viewingProposal.nominee_address}</div>
               </div>

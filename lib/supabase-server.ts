@@ -11,12 +11,12 @@ const supabaseUrl =
   "https://cfovajnpjxawuctmnwuy.supabase.co";
 
 const supabaseServiceRoleKey =
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  "placeholder-key-for-build";
+  process.env.SUPABASE_SERVICE_ROLE_KEY || "placeholder-key-for-build";
 
 if (!process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NODE_ENV === "production") {
-  console.warn("SUPABASE_SERVICE_ROLE_KEY is not configured in server environment.");
+  console.error(
+    "[CRITICAL] SUPABASE_SERVICE_ROLE_KEY is missing in server environment. Admin queries will fail under RLS."
+  );
 }
 
 export const supabaseServer = createClient(supabaseUrl, supabaseServiceRoleKey, {
@@ -28,3 +28,20 @@ export const supabaseServer = createClient(supabaseUrl, supabaseServiceRoleKey, 
     fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }),
   },
 });
+
+/**
+ * Per-request ephemeral auth client for signInWithPassword / refreshSession.
+ * Prevents Supabase JS from mutating the singleton supabaseServer service_role
+ * Authorization header into an authenticated user JWT.
+ */
+export function createSupabaseAuthClient() {
+  return createClient(supabaseUrl, supabaseServiceRoleKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+    global: {
+      fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }),
+    },
+  });
+}

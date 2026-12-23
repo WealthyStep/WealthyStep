@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import QRCode from "qrcode";
+import { adminFetch } from "@/lib/admin-fetch";
 import {
   Users,
   Search,
@@ -275,14 +276,14 @@ CREATE INDEX IF NOT EXISTS idx_program_participants_status ON public.program_par
 CREATE INDEX IF NOT EXISTS idx_program_participants_email ON public.program_participants(LOWER(email));
 CREATE INDEX IF NOT EXISTS idx_program_participants_mobile ON public.program_participants(mobile);
 
-GRANT ALL ON TABLE public.program_participants TO postgres, anon, authenticated, service_role;
+REVOKE ALL ON TABLE public.program_participants FROM anon, authenticated;
+GRANT ALL ON TABLE public.program_participants TO postgres, service_role;
 ALTER TABLE public.program_participants ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Allow service_role full access to program_participants" ON public.program_participants;
 CREATE POLICY "Allow service_role full access to program_participants" ON public.program_participants FOR ALL TO service_role USING (true) WITH CHECK (true);
 
 DROP POLICY IF EXISTS "Allow authenticated full access to program_participants" ON public.program_participants;
-CREATE POLICY "Allow authenticated full access to program_participants" ON public.program_participants FOR ALL TO authenticated USING (true) WITH CHECK (true);
 
 NOTIFY pgrst, 'reload schema';
 SELECT count(*) AS ready_participants FROM public.program_participants;`;
@@ -295,9 +296,14 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
   };
 
   // Fetch Participants
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
   const fetchParticipants = useCallback(async (silent = false) => {
     if (!authToken) return;
-    if (!silent) setIsLoading(true);
+    if (!silent) {
+      setIsLoading(true);
+      setFetchError(null);
+    }
 
     try {
       const params = new URLSearchParams();
@@ -309,26 +315,33 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
       if (authToken && authToken !== "cookie-authenticated") {
         authHeaders["Authorization"] = `Bearer ${authToken}`;
       }
-      const res = await fetch(`/api/admin/program-participants/?${params.toString()}`, {
-        headers: authHeaders,
-        credentials: "include",
-      });
+      const res = await adminFetch(
+        `/api/admin/program-participants/?${params.toString()}`,
+        {
+          headers: authHeaders,
+          cache: "no-store",
+        },
+        authToken,
+        handleSessionExpiredRef.current
+      );
 
       if (res.status === 401) {
-        handleSessionExpiredRef.current();
         return;
       }
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to load participants.");
 
+      setFetchError(null);
       const list: ProgramParticipant[] = data.participants || [];
       setParticipants(list);
       if (data.metrics) setMetrics(data.metrics);
       if (onTotalCountChangeRef.current) onTotalCountChangeRef.current(list.length);
     } catch (err: any) {
       console.error("Fetch participants error:", err);
-      showFeedbackRef.current("error", err.message || "Failed to load participant submissions.");
+      const msg = err.message || "Failed to load participant submissions.";
+      if (!silent) setFetchError(msg);
+      showFeedbackRef.current("error", msg);
     } finally {
       if (!silent) setIsLoading(false);
     }
@@ -1037,6 +1050,19 @@ SELECT count(*) AS ready_participants FROM public.program_participants;`;
           <div className="py-16 text-center text-gray-500 space-y-3">
             <RefreshCw className="w-8 h-8 animate-spin text-[#84BD3C] mx-auto" />
             <p className="text-xs font-bold">Loading participant submissions...</p>
+          </div>
+        ) : fetchError ? (
+          <div className="py-16 text-center text-red-700 bg-red-50/40 space-y-3 max-w-md mx-auto p-4 rounded-xl my-4">
+            <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
+            <h4 className="text-sm font-bold">Failed to Load Participants</h4>
+            <p className="text-xs">{fetchError}</p>
+            <button
+              type="button"
+              onClick={() => void fetchParticipants(false)}
+              className="px-4 py-1.5 rounded-lg bg-[#180D45] text-white text-xs font-bold hover:bg-[#2a1a6e] transition cursor-pointer"
+            >
+              Retry Loading
+            </button>
           </div>
         ) : filteredParticipants.length === 0 ? (
           <div className="py-16 text-center text-gray-500 space-y-3 max-w-sm mx-auto p-4">

@@ -192,9 +192,17 @@ export async function GET(request: Request) {
       forms.mutual_funds.count +
       forms.program_participants.count;
 
+    const hasErrors = Boolean(
+      forms.health.error ||
+        forms.term.error ||
+        forms.mutual_funds.error ||
+        forms.program_participants.error
+    );
+
     return NextResponse.json(
       {
-        success: true,
+        success: !hasErrors,
+        hasErrors,
         timestamp: new Date().toISOString(),
         totalSubmissions,
         forms,

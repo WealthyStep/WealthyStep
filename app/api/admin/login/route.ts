@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { supabaseServer } from "@/lib/supabase-server";
+import { createSupabaseAuthClient } from "@/lib/supabase-server";
 import { cacheAdminSession, isAuthorizedAdmin, validateCsrfOrigin } from "@/lib/admin-auth";
+import { recordAuditLog } from "@/lib/audit";
 
 // Sliding-window IP rate limiter to protect against brute-force password guessing
 interface RateLimitEntry {
@@ -19,10 +20,9 @@ function getClientIp(request: Request): string {
   );
 }
 
-function checkRateLimit(ip: string): { allowed: boolean; retryAfterSeconds: number } {
-  if (ip === "unknown") return { allowed: true, retryAfterSeconds: 0 };
+function checkRateLimit(key: string): { allowed: boolean; retryAfterSeconds: number } {
   const now = Date.now();
-  const entry = loginAttemptsMap.get(ip);
+  const entry = loginAttemptsMap.get(key);
 
   if (!entry || now > entry.resetAt) {
     return { allowed: true, retryAfterSeconds: 0 };
@@ -36,22 +36,19 @@ function checkRateLimit(ip: string): { allowed: boolean; retryAfterSeconds: numb
   return { allowed: true, retryAfterSeconds: 0 };
 }
 
-function recordFailedAttempt(ip: string) {
-  if (ip === "unknown") return;
+function recordFailedAttempt(key: string) {
   const now = Date.now();
-  const entry = loginAttemptsMap.get(ip);
+  const entry = loginAttemptsMap.get(key);
 
   if (!entry || now > entry.resetAt) {
-    loginAttemptsMap.set(ip, { attempts: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    loginAttemptsMap.set(key, { attempts: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
   } else {
     entry.attempts += 1;
   }
 }
 
-function clearRateLimit(ip: string) {
-  if (ip !== "unknown") {
-    loginAttemptsMap.delete(ip);
-  }
+function clearRateLimit(key: string) {
+  loginAttemptsMap.delete(key);
 }
 
 export async function POST(request: Request) {
@@ -63,25 +60,7 @@ export async function POST(request: Request) {
     );
   }
   const ip = getClientIp(request);
-
-  // 1. Enforce Rate Limiting
-  const rateLimit = checkRateLimit(ip);
-  if (!rateLimit.allowed) {
-    console.warn(`[Security Alert] Rate limit triggered for IP: ${ip} on /api/admin/login`);
-    return NextResponse.json(
-      {
-        error: `Too many failed login attempts. For security reasons, please wait ${Math.ceil(
-          rateLimit.retryAfterSeconds / 60
-        )} minutes before trying again.`,
-      },
-      {
-        status: 429,
-        headers: {
-          "Retry-After": String(rateLimit.retryAfterSeconds),
-        },
-      }
-    );
-  }
+  const userAgent = request.headers.get("user-agent") || "unknown";
 
   try {
     const body = await request.json().catch(() => ({}));
@@ -94,8 +73,40 @@ export async function POST(request: Request) {
       );
     }
 
-    // Authenticate securely on the server via Supabase Auth with a 4.5s timeout
-    const authPromise = supabaseServer.auth.signInWithPassword({
+    const rateKey = ip !== "unknown" ? ip : `email:${String(email).toLowerCase().trim()}`;
+
+    // 1. Enforce Rate Limiting (IP or normalized email fallback)
+    const rateLimit = checkRateLimit(rateKey);
+    if (!rateLimit.allowed) {
+      console.warn(`[Security Alert] Rate limit triggered for ${rateKey} on /api/admin/login`);
+      await recordAuditLog({
+        actor: String(email).toLowerCase().trim(),
+        action: "ADMIN_LOGIN_RATE_LIMITED",
+        module: "auth",
+        targetType: "auth",
+        result: "denied",
+        ipAddress: ip,
+        userAgent,
+        details: { retryAfterSeconds: rateLimit.retryAfterSeconds },
+      });
+      return NextResponse.json(
+        {
+          error: `Too many failed login attempts. For security reasons, please wait ${Math.ceil(
+            rateLimit.retryAfterSeconds / 60
+          )} minutes before trying again.`,
+        },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(rateLimit.retryAfterSeconds),
+          },
+        }
+      );
+    }
+
+    // Authenticate securely on the server via ephemeral auth client (never mutates singleton supabaseServer)
+    const authClient = createSupabaseAuthClient();
+    const authPromise = authClient.auth.signInWithPassword({
       email: String(email).trim(),
       password: String(password),
     });
@@ -115,7 +126,7 @@ export async function POST(request: Request) {
     }
 
     if (error || !data?.session) {
-      recordFailedAttempt(ip);
+      recordFailedAttempt(rateKey);
 
       const isFetchError =
         error?.name === "AuthRetryableFetchError" ||
@@ -129,6 +140,17 @@ export async function POST(request: Request) {
         console.warn("Supabase auth connection notice: temporarily unreachable or network latency.");
       }
 
+      await recordAuditLog({
+        actor: String(email).toLowerCase().trim(),
+        action: "ADMIN_LOGIN_FAILED",
+        module: "auth",
+        targetType: "auth",
+        result: "failure",
+        ipAddress: ip,
+        userAgent,
+        details: { reason: isFetchError ? "auth_service_unreachable" : "invalid_credentials" },
+      });
+
       const errorMessage = isFetchError
         ? "Network connection issue: Unable to reach authentication service. Please check your internet connection and try again."
         : (error?.message || "Invalid login credentials. Please check your email and password.");
@@ -141,8 +163,21 @@ export async function POST(request: Request) {
 
     // Explicitly verify administrative role authorization
     if (!isAuthorizedAdmin(data.user)) {
-      recordFailedAttempt(ip);
+      recordFailedAttempt(rateKey);
       console.warn(`[Security Alert] Non-admin user (${data.user.email}) attempted admin portal login.`);
+      await recordAuditLog({
+        actor: data.user.email || String(email).toLowerCase().trim(),
+        actorId: data.user.id,
+        actorRole: "non-admin",
+        action: "ADMIN_LOGIN_DENIED",
+        module: "auth",
+        targetType: "auth",
+        targetId: data.user.id,
+        result: "denied",
+        ipAddress: ip,
+        userAgent,
+        details: { reason: "not_authorized_admin" },
+      });
       return NextResponse.json(
         { error: "Forbidden. This account does not possess administrator privileges." },
         { status: 403 }
@@ -150,14 +185,32 @@ export async function POST(request: Request) {
     }
 
     // Clear failed attempt counter upon successful login
-    clearRateLimit(ip);
+    clearRateLimit(rateKey);
 
     // Cache verified admin session in memory for high-performance zero-latency auth
     if (data.session.access_token && data.user) {
-      cacheAdminSession(data.session.access_token, data.user);
+      cacheAdminSession(
+        data.session.access_token,
+        data.user,
+        (data.session.expires_in || 3600) * 1000
+      );
     }
 
-    // Respond with success, session token, and user metadata for zero-friction client auth
+    await recordAuditLog({
+      actor: data.user.email || String(email).toLowerCase().trim(),
+      actorId: data.user.id,
+      actorRole: data.user.app_metadata?.role || "admin",
+      action: "ADMIN_LOGIN_SUCCESS",
+      module: "auth",
+      targetType: "auth",
+      targetId: data.user.id,
+      result: "success",
+      ipAddress: ip,
+      userAgent,
+      details: { event: "password_login" },
+    });
+
+    // Respond with success, session token, and user metadata
     const response = NextResponse.json({
       success: true,
       token: data.session.access_token,
@@ -179,14 +232,24 @@ export async function POST(request: Request) {
       },
     });
 
-    // Set secure cookie for session resilience across page reloads and SSR
+    // Set HttpOnly cookies for session resilience & refresh
     response.cookies.set("sb-access-token", data.session.access_token, {
       path: "/",
-      httpOnly: false, // Accessible for client fetch Authorization header construction
+      httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      maxAge: data.session.expires_in || 3600 * 24 * 7,
+      maxAge: data.session.expires_in || 3600,
     });
+
+    if (data.session.refresh_token) {
+      response.cookies.set("sb-refresh-token", data.session.refresh_token, {
+        path: "/",
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 3600 * 24 * 7,
+      });
+    }
 
     return response;
   } catch (err: any) {

@@ -122,7 +122,7 @@ export async function POST(request: Request) {
     }).format(new Date());
 
     let recordId = `ws-mf-${Date.now().toString(36)}`;
-    let persistedVia = "primary_db";
+    const persistedVia = "primary_db";
 
     // 5. Offload binary attachments to Backblaze B2 (saves 99.9% Supabase free storage quota)
     const [uploadedAadharFiles, uploadedPanFiles, uploadedBankFiles] = await Promise.all([
@@ -212,14 +212,31 @@ export async function POST(request: Request) {
         recordId = inserted.id;
       }
     } catch (dbErr: any) {
-      console.warn(
-        "Supabase primary insertion warning for Mutual Funds (falling back to audit log storage):",
-        dbErr?.message || dbErr
+      console.error("Primary bse_star_mf_accounts insert failed:", dbErr?.message || dbErr);
+      await recordAuditLog({
+        actor: "system",
+        action: "MUTUAL_FUNDS_PERSISTENCE_FAILED",
+        targetType: "mutual_funds_account",
+        targetId: recordId,
+        result: "failure",
+        details: {
+          errorCode: dbErr?.code || "DB_INSERT_ERROR",
+          errorMessage: dbErr?.message || "Primary table insert failed",
+        },
+        ipAddress,
+      }).catch(() => {});
+
+      return NextResponse.json(
+        {
+          error:
+            "We could not durably save your Mutual Fund account application right now. Your form details are preserved—please retry in a moment.",
+          retryable: true,
+        },
+        { status: 503 }
       );
-      persistedVia = "audit_log_fallback";
     }
 
-    // 6. Record in Audit Log (Stores 100% of data for seamless fallback)
+    // 6. Record sanitized operational audit event after durable primary DB persistence
     try {
       await recordAuditLog({
         actor: sanitized.email || "applicant",
@@ -227,10 +244,9 @@ export async function POST(request: Request) {
         targetType: "mutual_funds_account",
         targetId: recordId,
         details: {
-          ...sanitized,
-          aadharFiles: uploadedAadharFiles,
-          panFiles: uploadedPanFiles,
-          bankFiles: uploadedBankFiles,
+          fullName: sanitized.fullName,
+          occupation: sanitized.occupation,
+          isKycDone: sanitized.isKycDone,
           persistedVia,
           submissionTime,
         },

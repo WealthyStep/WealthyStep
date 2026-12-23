@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { supabaseServer } from "@/lib/supabase-server";
-import { recordAuditLog } from "@/lib/audit";
+import { recordAuditLog, extractRequestMetadata } from "@/lib/audit";
+import { maskAadhaar, maskBankAccount, maskPan } from "@/lib/pii-mask";
 import { validateLifeInsuranceProposal } from "@/lib/life-insurance-validation";
 
 export const dynamic = "force-dynamic";
@@ -109,6 +110,19 @@ export async function GET(request: Request) {
     const status = (searchParams.get("status") || "").trim();
     const safeStatus = status.replace(/[,()\\]/g, "");
     const employmentType = (searchParams.get("employmentType") || "").trim();
+    const isFullExport = searchParams.get("export") === "1";
+
+    const minimizeListItem = (p: any) =>
+      isFullExport
+        ? p
+        : {
+            ...p,
+            pan_number: maskPan(p.pan_number),
+            aadhar_number: maskAadhaar(p.aadhar_number),
+            proposer_bank_account_number: maskBankAccount(p.proposer_bank_account_number),
+            nominee_bank_account_number: maskBankAccount(p.nominee_bank_account_number),
+            pii_masked: true,
+          };
 
     let dbQuery = supabaseServer
       .from("life_insurance_proposals")
@@ -148,8 +162,21 @@ export async function GET(request: Request) {
         const fallbackProposals = (auditRows || []).map(mapAuditRowToLifeProposal);
         const filtered = filterFallbackProposals(fallbackProposals, query, status, employmentType);
 
+        if (isFullExport) {
+          const meta = extractRequestMetadata(request);
+          await recordAuditLog({
+            actor: auth.user.email || "admin",
+            actorId: auth.user.id,
+            action: "LIFE_INSURANCE_LIST_EXPORTED",
+            targetType: "life_insurance_proposal",
+            ipAddress: meta.ipAddress,
+            userAgent: meta.userAgent,
+            details: { count: filtered.length, source: "audit_fallback" },
+          });
+        }
+
         return NextResponse.json({
-          proposals: filtered,
+          proposals: filtered.map(minimizeListItem),
           total: filtered.length,
           source: "audit_fallback",
         });
@@ -193,8 +220,21 @@ export async function GET(request: Request) {
       (a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     );
 
+    if (isFullExport) {
+      const meta = extractRequestMetadata(request);
+      await recordAuditLog({
+        actor: auth.user.email || "admin",
+        actorId: auth.user.id,
+        action: "LIFE_INSURANCE_LIST_EXPORTED",
+        targetType: "life_insurance_proposal",
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        details: { count: mergedProposals.length, source: filteredFallbacks.length > 0 ? "primary_with_audit_fallback" : "primary_db" },
+      });
+    }
+
     return NextResponse.json({
-      proposals: mergedProposals,
+      proposals: mergedProposals.map(minimizeListItem),
       total: mergedProposals.length,
       source: filteredFallbacks.length > 0 ? "primary_with_audit_fallback" : "primary_db",
     });

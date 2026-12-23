@@ -87,16 +87,16 @@ export default function AdminLoginPage() {
         return;
       }
 
-      // Store session for client components and dashboard
+      // Store session for client components and clear any prior admin's cached counts
       if (typeof window !== "undefined") {
+        sessionStorage.removeItem("ws_admin_dashboard_cache");
         const sessionPayload = data.session || {
           access_token: data.token,
           user: data.user,
-          expires_at: Math.floor(Date.now() / 1000) + 604800,
+          expires_at: Math.floor(Date.now() / 1000) + 3600,
         };
         localStorage.setItem("ws_admin_session", JSON.stringify(sessionPayload));
         if (data.token) {
-          document.cookie = `sb-access-token=${data.token}; path=/; max-age=604800; SameSite=Lax`;
           try {
             await supabaseBrowser.auth.setSession({
               access_token: data.token,

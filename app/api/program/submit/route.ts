@@ -236,81 +236,28 @@ export async function POST(request: Request) {
         }
       }
     } catch (insertErr: any) {
-      console.warn("Supabase insert error in /api/program/submit (activating audit_logs fallback):", insertErr?.message || insertErr);
-
-      // Emergency Lead Preservation (Database):
-      // Persist participant directly into audit_logs (which always exists in Supabase!)
-      let fallbackRecordId = "lead-" + Date.now();
+      console.error("Primary program_participants insert failed:", insertErr?.message || insertErr);
       try {
-        const { data: auditSaved } = await supabaseServer
-          .from("audit_logs")
-          .insert({
-            actor: `attendee:${mobile}`,
-            action: "PARTICIPANT_SUBMISSION",
-            target_type: "program_participants",
-            target_id: null,
-            details: {
-              name,
-              email,
-              mobile,
-              age,
-              occupation,
-              interested_in,
-              consent_given,
-              consent_text,
-              session_date,
-              status: "New",
-              notes: `📅 Session Date: ${session_date}`,
-              source: body.source || "Financial Freedom Awareness Program",
-            },
-            ip_address: ipAddress !== "unknown" ? ipAddress : null,
-          })
-          .select("id")
-          .single();
+        await supabaseServer.from("audit_logs").insert({
+          actor: "system",
+          action: "PARTICIPANT_PERSISTENCE_FAILED",
+          target_type: "program_participants",
+          result: "failure",
+          details: {
+            errorCode: insertErr?.code || "DB_INSERT_ERROR",
+            errorMessage: insertErr?.message || "Primary table insert failed",
+          },
+          ip_address: ipAddress !== "unknown" ? ipAddress : null,
+        });
+      } catch {}
 
-        if (auditSaved?.id) {
-          fallbackRecordId = auditSaved.id;
-        }
-      } catch (logErr) {
-        console.warn("Failed to store participant in audit_logs fallback:", logErr);
-      }
-
-      // Emergency Lead Preservation (Email):
-      // Even if database table is pending initialization, send the email alert (time-bounded)
-      // so zero participant leads are ever lost and attendees are not stalled.
-      await runBounded(
-        sendParticipantNotificationEmail({
-          id: fallbackRecordId,
-          name,
-          email,
-          mobile,
-          age,
-          occupation,
-          interested_in,
-          sessionDate: session_date,
-          submittedAt: new Date().toLocaleTimeString("en-IN", {
-            timeZone: "Asia/Kolkata",
-            hour: "2-digit",
-            minute: "2-digit",
-          }),
-          source: (body.source || "Financial Freedom Awareness Program") + " [Email Backup]",
-        }),
-        "Participant email backup dispatch"
-      );
-
-      // Return a graceful success to the mobile attendee so they are never blocked
       return NextResponse.json(
         {
-          success: true,
-          message: "Your details have been successfully submitted! Thank you.",
-          id: fallbackRecordId,
-          participant: {
-            name,
-            createdAt: new Date().toISOString(),
-            sessionDate: session_date,
-          },
+          error:
+            "We could not durably save your registration right now. Please retry in a moment.",
+          retryable: true,
         },
-        { status: 200 }
+        { status: 503 }
       );
     }
 

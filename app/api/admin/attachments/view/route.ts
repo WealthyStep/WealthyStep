@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getB2FileBytes } from "@/lib/b2";
+import { recordAuditLog } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,23 @@ export async function GET(request: Request) {
     const { buffer, contentType, contentLength } = await getB2FileBytes(key);
     const fileName = key.split("/").pop() || "attachment";
     const dispositionType = isDownload ? "attachment" : "inline";
+    const ipAddress =
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      request.headers.get("x-real-ip") ||
+      "unknown";
+
+    await recordAuditLog({
+      actor: auth.user.email || "admin",
+      actorId: auth.user.id,
+      action: isDownload ? "ATTACHMENT_DOWNLOADED" : "ATTACHMENT_VIEWED",
+      module: "attachments",
+      targetType: "document",
+      targetId: key,
+      result: "success",
+      ipAddress,
+      userAgent: request.headers.get("user-agent"),
+      details: { fileName, isDownload },
+    });
 
     return new Response(new Uint8Array(buffer), {
       status: 200,

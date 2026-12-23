@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { PremiumDatePicker } from "@/components/ui/PremiumDatePicker";
 import { PdfViewerModal } from "@/components/ui/PdfViewerModal";
+import { adminFetch } from "@/lib/admin-fetch";
 import {
   DateFilterControls,
   DateFilterValue,
@@ -140,32 +141,46 @@ export function ClientVaultTab({
     [authToken]
   );
 
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
   const fetchClients = useCallback(
     async (silent = false) => {
       if (!authToken) return;
-      if (!silent) setIsLoadingClients(true);
+      if (!silent) {
+        setIsLoadingClients(true);
+        setFetchError(null);
+      }
       try {
-        const res = await fetch("/api/admin/clients/", {
-          headers: getAuthHeaders(),
-          credentials: "include",
-        });
+        const res = await adminFetch(
+          "/api/admin/clients/",
+          {
+            headers: getAuthHeaders(),
+            cache: "no-store",
+          },
+          authToken,
+          handleSessionExpired
+        );
 
         if (res.status === 401) {
-          handleSessionExpired();
           return;
         }
 
         const data = await res.json();
         if (res.ok && data.clients) {
+          setFetchError(null);
           const list: ClientRecord[] = data.clients;
           setClients(list);
           const docsCount = list.reduce((acc, c) => acc + (c.documents?.length || 0), 0);
           onSummaryChange?.(list.length, docsCount);
         } else {
-          showFeedback("error", data.error || "Failed to load clients.");
+          const msg = data.error || "Failed to load clients.";
+          if (!silent) setFetchError(msg);
+          showFeedback("error", msg);
         }
       } catch {
-        showFeedback("error", "Error connecting to clients service.");
+        const msg = "Error connecting to clients service.";
+        if (!silent) setFetchError(msg);
+        showFeedback("error", msg);
       } finally {
         setIsLoadingClients(false);
       }
@@ -587,6 +602,20 @@ export function ClientVaultTab({
                     <span className="font-semibold text-xs">Loading secure client records...</span>
                   </td>
                 </tr>
+              ) : fetchError ? (
+                <tr>
+                  <td colSpan={6} className="py-16 text-center text-red-700 bg-red-50/40">
+                    <AlertCircle className="w-8 h-8 text-red-500 mx-auto mb-2" />
+                    <p className="font-bold text-xs">{fetchError}</p>
+                    <button
+                      type="button"
+                      onClick={() => void fetchClients(false)}
+                      className="mt-3 px-4 py-1.5 rounded-lg bg-[#180D45] text-white text-xs font-bold hover:bg-[#2a1a6e] transition cursor-pointer"
+                    >
+                      Retry Loading
+                    </button>
+                  </td>
+                </tr>
               ) : filteredClients.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-16 text-center text-gray-400">
@@ -681,6 +710,18 @@ export function ClientVaultTab({
           <div className="bg-white p-8 rounded-2xl text-center text-gray-400 border border-gray-200">
             <RefreshCw className="w-6 h-6 animate-spin text-[#84BD3C] mx-auto mb-2" />
             <p className="text-xs font-semibold">Loading clients...</p>
+          </div>
+        ) : fetchError ? (
+          <div className="bg-red-50/40 p-8 rounded-2xl text-center text-red-700 border border-red-200 space-y-2">
+            <AlertCircle className="w-7 h-7 text-red-500 mx-auto" />
+            <p className="text-xs font-bold">{fetchError}</p>
+            <button
+              type="button"
+              onClick={() => void fetchClients(false)}
+              className="px-4 py-1.5 rounded-lg bg-[#180D45] text-white text-xs font-bold hover:bg-[#2a1a6e] transition cursor-pointer"
+            >
+              Retry Loading
+            </button>
           </div>
         ) : filteredClients.length === 0 ? (
           <div className="bg-white p-8 rounded-2xl text-center text-gray-400 border border-gray-200">

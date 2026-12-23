@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase-browser";
+import { refreshAdminSession, adminFetch } from "@/lib/admin-fetch";
 import { CheckCircle2, AlertCircle, RefreshCw, X } from "lucide-react";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { AdminNavbar } from "@/components/admin/AdminNavbar";
@@ -200,11 +201,16 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
     setTimeout(() => setFeedback(null), 5000);
   }, []);
 
+  const sessionExpiredRef = useRef(false);
+
   const handleSessionExpired = useCallback(() => {
+    if (sessionExpiredRef.current) return;
+    sessionExpiredRef.current = true;
     if (typeof window !== "undefined") {
       localStorage.removeItem("ws_admin_session");
+      sessionStorage.removeItem("ws_admin_dashboard_cache");
       document.cookie = "sb-access-token=; path=/; max-age=0";
-      router.replace("/admin/login/");
+      router.replace("/admin/login/?expired=1");
     }
   }, [router]);
 
@@ -259,8 +265,15 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
     storageMetrics,
   ]);
 
-  // 1. Check Authentication Session
+  // 1. Check Authentication Session (with single-flight refresh & wake/visibility recovery)
   useEffect(() => {
+    let active = true;
+
+    async function refreshSessionTokens(): Promise<{ token: string; user: any } | null> {
+      const refreshed = await refreshAdminSession();
+      return refreshed ? { token: refreshed.token, user: refreshed.user } : null;
+    }
+
     async function checkAuth() {
       let token: string | null = null;
       let user: any = null;
@@ -269,9 +282,16 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
       if (localStr) {
         try {
           const parsed = JSON.parse(localStr);
-          if (parsed?.access_token && (!parsed.expires_at || parsed.expires_at > Date.now() / 1000)) {
+          const nowSec = Date.now() / 1000;
+          if (parsed?.access_token && parsed.expires_at && parsed.expires_at > nowSec + 120) {
             token = parsed.access_token;
             user = parsed.user || { email: "admin@wealthystep.com" };
+          } else if (parsed?.refresh_token) {
+            const refreshed = await refreshSessionTokens();
+            if (refreshed) {
+              token = refreshed.token;
+              user = refreshed.user;
+            }
           }
         } catch {}
       }
@@ -303,15 +323,22 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
                   JSON.stringify({
                     access_token: token,
                     user,
-                    expires_at: Math.floor(Date.now() / 1000) + 3600 * 24 * 7,
+                    expires_at: Math.floor(Date.now() / 1000) + 3600,
                   })
                 );
               }
+            }
+          } else if (meRes.status === 401) {
+            const refreshed = await refreshSessionTokens();
+            if (refreshed) {
+              token = refreshed.token;
+              user = refreshed.user;
             }
           }
         } catch {}
       }
 
+      if (!active) return;
       if (token && user) {
         setAdminUser(user);
         setAuthToken(token);
@@ -319,7 +346,71 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
         handleSessionExpired();
       }
     }
-    checkAuth();
+
+    void checkAuth();
+
+    // Proactively refresh 1-hour Supabase JWT every 45 minutes and on tab wake/focus if near expiry
+    const refreshTimer = window.setInterval(async () => {
+      const refreshed = await refreshSessionTokens();
+      if (refreshed && active) {
+        setAdminUser(refreshed.user);
+        setAuthToken(refreshed.token);
+      }
+    }, 45 * 60 * 1000);
+
+    const handleVisibilityOrFocus = async () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      try {
+        const localStr = localStorage.getItem("ws_admin_session");
+        if (!localStr) return;
+        const parsed = JSON.parse(localStr);
+        const nowSec = Date.now() / 1000;
+        if (parsed?.expires_at && parsed.expires_at <= nowSec + 900) {
+          const refreshed = await refreshSessionTokens();
+          if (refreshed && active) {
+            setAdminUser(refreshed.user);
+            setAuthToken(refreshed.token);
+          }
+        }
+      } catch {}
+    };
+
+    const handleTokenRefreshed = (e: Event) => {
+      const detail = (e as CustomEvent<{ token?: string; user?: any }>).detail;
+      if (detail?.token && active) {
+        setAuthToken(detail.token);
+        if (detail.user) setAdminUser(detail.user);
+      }
+    };
+
+    const handleStorageSync = (e: StorageEvent) => {
+      if (e.key !== "ws_admin_session") return;
+      if (!e.newValue && active) {
+        handleSessionExpired();
+        return;
+      }
+      try {
+        const parsed = JSON.parse(e.newValue || "{}");
+        if (parsed?.access_token && active) {
+          setAuthToken(parsed.access_token);
+          if (parsed.user) setAdminUser(parsed.user);
+        }
+      } catch {}
+    };
+
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    window.addEventListener("ws-admin-token-refreshed", handleTokenRefreshed);
+    window.addEventListener("storage", handleStorageSync);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+
+    return () => {
+      active = false;
+      window.clearInterval(refreshTimer);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      window.removeEventListener("ws-admin-token-refreshed", handleTokenRefreshed);
+      window.removeEventListener("storage", handleStorageSync);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+    };
   }, [handleSessionExpired]);
 
   const getAuthHeaders = useCallback(
@@ -339,14 +430,17 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
       if (!authToken) return;
       setIsLoadingMetrics(true);
       try {
-        const res = await fetch(`/api/admin/storage/metrics/${fresh ? "?fresh=true" : ""}`, {
-          headers: getAuthHeaders(),
-          credentials: "include",
-          cache: "no-store",
-        });
+        const res = await adminFetch(
+          `/api/admin/storage/metrics/${fresh ? "?fresh=true" : ""}`,
+          {
+            headers: getAuthHeaders(),
+            cache: "no-store",
+          },
+          authToken,
+          handleSessionExpired
+        );
 
         if (res.status === 401) {
-          handleSessionExpired();
           return;
         }
 
@@ -378,47 +472,62 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
           if (attempt > 0) {
             await new Promise((r) => setTimeout(r, 600));
           }
-          const res = await fetch("/api/admin/forms/", {
-            headers: getAuthHeaders(),
-            credentials: "include",
-            cache: "no-store",
-          });
+          const res = await adminFetch(
+            "/api/admin/forms/",
+            {
+              headers: getAuthHeaders(),
+              cache: "no-store",
+            },
+            authToken,
+            handleSessionExpired
+          );
 
           if (res.status === 401) {
-            handleSessionExpired();
             return;
           }
 
           if (!res.ok) {
+            if (attempt === (retryOnFail ? 1 : 0)) {
+              setRealtimeStatus("error");
+              setIsLoadingCounts(false);
+              showFeedback("error", "Unable to sync dashboard summary. Cached counts preserved.");
+            }
             continue;
           }
           const data = await res.json();
           if (data?.forms) {
-            setRealtimeStatus((prev) => (prev === "error" ? prev : "live"));
+            setRealtimeStatus(data.hasErrors ? "error" : "live");
             setFormsSummary(data.forms);
-            if (typeof data.forms.health?.count === "number") {
+            if (!data.forms.health?.error && typeof data.forms.health?.count === "number") {
               setProposalsCount(data.forms.health.count);
             }
-            if (typeof data.forms.term?.count === "number") {
+            if (!data.forms.term?.error && typeof data.forms.term?.count === "number") {
               setLifeInsuranceCount(data.forms.term.count);
             }
-            if (typeof data.forms.mutual_funds?.count === "number") {
+            if (!data.forms.mutual_funds?.error && typeof data.forms.mutual_funds?.count === "number") {
               setBseStarCount(data.forms.mutual_funds.count);
             }
-            if (typeof data.forms.program_participants?.count === "number") {
+            if (
+              !data.forms.program_participants?.error &&
+              typeof data.forms.program_participants?.count === "number"
+            ) {
               setFeedbackCount(data.forms.program_participants.count);
+            }
+            if (data.hasErrors) {
+              showFeedback("error", "Some modules failed to sync. Existing cached counts preserved.");
             }
             setIsLoadingCounts(false);
             return;
           }
         } catch {
           if (attempt === (retryOnFail ? 1 : 0)) {
+            setRealtimeStatus("error");
             setIsLoadingCounts(false);
           }
         }
       }
     },
-    [authToken, getAuthHeaders, handleSessionExpired]
+    [authToken, getAuthHeaders, handleSessionExpired, showFeedback]
   );
 
   useEffect(() => {
@@ -468,8 +577,9 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
           setRealtimeStatus("live");
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          setRealtimeStatus(typeof navigator !== "undefined" && !navigator.onLine ? "error" : "live");
+          void fetchBadgeCounts();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          setRealtimeStatus(typeof navigator !== "undefined" && !navigator.onLine ? "error" : "connecting");
         }
       });
 
@@ -492,14 +602,15 @@ export function AdminDashboardView({ initialTab }: { initialTab?: AdminTab }) {
   }, []);
 
   const handleLogout = async () => {
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("ws_admin_session");
-      document.cookie = "sb-access-token=; path=/; max-age=0";
-    }
     try {
       await fetch("/api/admin/logout/", { method: "POST", credentials: "include" }).catch(() => {});
       await supabaseBrowser.auth.signOut();
     } catch {}
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("ws_admin_session");
+      sessionStorage.removeItem("ws_admin_dashboard_cache");
+      document.cookie = "sb-access-token=; path=/; max-age=0";
+    }
     router.push("/admin/login/");
   };
 

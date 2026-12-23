@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { supabaseServer } from "@/lib/supabase-server";
-import { recordAuditLog } from "@/lib/audit";
+import { recordAuditLog, extractRequestMetadata } from "@/lib/audit";
+import { maskAadhaar, maskBankAccount, maskPan } from "@/lib/pii-mask";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,34 @@ export async function GET(
 
   try {
     const { id } = await params;
+    const { searchParams } = new URL(request.url);
+    const isReveal = searchParams.get("reveal") === "1";
+    const isExport = searchParams.get("export") === "1";
+    const includeSensitive = isReveal || isExport;
+
+    const formatProposal = (p: any) =>
+      includeSensitive
+        ? { ...p, pii_masked: false }
+        : {
+            ...p,
+            proposer_pan: maskPan(p.proposer_pan),
+            proposer_aadhar: maskAadhaar(p.proposer_aadhar),
+            nominee_bank_account_number: maskBankAccount(p.nominee_bank_account_number),
+            pii_masked: true,
+          };
+
+    const auditAction = isReveal
+      ? "HEALTH_INSURANCE_PII_REVEALED"
+      : isExport
+      ? "HEALTH_INSURANCE_RECORD_EXPORTED"
+      : "HEALTH_INSURANCE_PROPOSAL_VIEWED";
+
+    const auditDetails = isReveal
+      ? { fieldsRevealed: ["proposer_pan", "proposer_aadhar", "nominee_bank_account_number"] }
+      : isExport
+      ? { format: "xlsx" }
+      : undefined;
+
     const { data: proposal, error } = await supabaseServer
       .from("health_insurance_proposals")
       .select("*")
@@ -21,10 +50,90 @@ export async function GET(
       .single();
 
     if (error || !proposal) {
+      // Fallback: check audit_logs for legacy/fallback proposals
+      const { data: auditRows } = await supabaseServer
+        .from("audit_logs")
+        .select("*")
+        .in("action", ["HEALTH_INSURANCE_PROPOSAL", "HEALTH_INSURANCE_PROPOSAL_RECEIVED"])
+        .or(`target_id.eq.${id},id.eq.${id}`)
+        .order("created_at", { ascending: false })
+        .limit(1);
+
+      const row = auditRows?.[0];
+      if (row) {
+        const fallbackProposal = {
+          id: row.target_id || row.id,
+          proposer_name: row.details?.proposerName || "Applicant",
+          proposer_pan: row.details?.proposerPan || "",
+          proposer_dob: row.details?.proposerDob || "",
+          proposer_aadhar: row.details?.proposerAadhar || "",
+          proposer_mobile: row.details?.proposerMobile || "",
+          proposer_email: row.details?.proposerEmail || "",
+          proposer_address: row.details?.proposerAddress || "",
+          employment_status: row.details?.employmentStatus || "Salaried",
+          company_name: row.details?.companyName || "",
+          employment_id: row.details?.employmentId || "",
+          corporate_email: row.details?.corporateEmail || "",
+          policy_type: row.details?.policyType || "New Policy",
+          adults_count: row.details?.adultsCount || 1,
+          kids_count: row.details?.kidsCount || 0,
+          members: row.details?.members || [],
+          insured_email: row.details?.insuredEmail || "",
+          insured_mobile: row.details?.insuredMobile || "",
+          has_pre_existing_illness: Boolean(row.details?.hasPreExistingIllness),
+          pre_existing_details: row.details?.preExistingDetails || "",
+          has_tobacco_alcohol_habits: Boolean(row.details?.hasTobaccoAlcoholHabits),
+          habits_details: row.details?.habitsDetails || "",
+          current_address: row.details?.currentAddress || "",
+          nominee_name: row.details?.nomineeName || "",
+          nominee_dob: row.details?.nomineeDob || "",
+          nominee_relation: row.details?.nomineeRelation || "",
+          nominee_address: row.details?.finalNomineeAddress || "",
+          nominee_mobile: row.details?.nomineeMobile || "",
+          nominee_email: row.details?.nomineeEmail || "",
+          nominee_bank_name: row.details?.nomineeBankName || "",
+          nominee_bank_account_name: row.details?.nomineeBankAccountName || "",
+          nominee_bank_ifsc: row.details?.nomineeBankIfsc || "",
+          nominee_bank_account_number: row.details?.nomineeBankAccountNumber || "",
+          nominee_bank_account_type: row.details?.nomineeBankAccountType || "Savings",
+          status: row.details?.status || "New",
+          priority: row.details?.priority || "Medium",
+          notes: row.details?.notes || "",
+          followup_notes: row.details?.followup_notes || [],
+          source: row.details?.source || "Health Insurance Form (Fallback)",
+          ip_address: row.ip_address,
+          created_at: row.created_at,
+          updated_at: row.created_at,
+        };
+        const meta = extractRequestMetadata(request);
+        await recordAuditLog({
+          actor: auth.user.email || "admin",
+          actorId: auth.user.id,
+          action: auditAction,
+          targetType: "health_insurance_proposal",
+          targetId: id,
+          ipAddress: meta.ipAddress,
+          userAgent: meta.userAgent,
+          details: auditDetails,
+        });
+        return NextResponse.json({ proposal: formatProposal(fallbackProposal) });
+      }
       return NextResponse.json({ error: "Proposal not found" }, { status: 404 });
     }
 
-    return NextResponse.json({ proposal });
+    const meta = extractRequestMetadata(request);
+    await recordAuditLog({
+      actor: auth.user.email || "admin",
+      actorId: auth.user.id,
+      action: auditAction,
+      targetType: "health_insurance_proposal",
+      targetId: id,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+      details: auditDetails,
+    });
+
+    return NextResponse.json({ proposal: formatProposal(proposal) });
   } catch (err: any) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }

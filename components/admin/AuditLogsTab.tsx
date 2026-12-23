@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { RefreshCw, Trash2, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { RefreshCw, Trash2, X, ChevronLeft, ChevronRight, AlertCircle } from "lucide-react";
+import { adminFetch } from "@/lib/admin-fetch";
 import {
   DateFilterControls,
   DateFilterValue,
@@ -42,6 +43,7 @@ export function AuditLogsTab({
   const [isPurgeModalOpen, setIsPurgeModalOpen] = useState(false);
   const [purgeOption, setPurgeOption] = useState<number>(30);
   const [isPurgingLogs, setIsPurgingLogs] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   const getAuthHeaders = useCallback(
     (additional: Record<string, string> = {}) => {
@@ -57,28 +59,40 @@ export function AuditLogsTab({
   const fetchAuditLogs = useCallback(
     async (page: number = 1, silent = false) => {
       if (!authToken) return;
-      if (!silent) setIsLoadingAudit(true);
+      if (!silent) {
+        setIsLoadingAudit(true);
+        setFetchError(null);
+      }
       try {
-        const res = await fetch(`/api/admin/audit-logs/?page=${page}&limit=25`, {
-          headers: getAuthHeaders(),
-          credentials: "include",
-        });
+        const res = await adminFetch(
+          `/api/admin/audit-logs/?page=${page}&limit=25`,
+          {
+            headers: getAuthHeaders(),
+            cache: "no-store",
+          },
+          authToken,
+          handleSessionExpired
+        );
 
         if (res.status === 401) {
-          handleSessionExpired();
           return;
         }
 
         const data = await res.json();
         if (res.ok && data.logs) {
+          setFetchError(null);
           setAuditLogs(data.logs);
           setAuditPage(data.pagination.page);
           setAuditTotalPages(data.pagination.totalPages || 1);
         } else {
-          showFeedback("error", data.error || "Failed to load audit logs.");
+          const msg = data.error || "Failed to load audit logs.";
+          if (!silent) setFetchError(msg);
+          showFeedback("error", msg);
         }
       } catch {
-        showFeedback("error", "Error loading audit records.");
+        const msg = "Error loading audit records.";
+        if (!silent) setFetchError(msg);
+        showFeedback("error", msg);
       } finally {
         setIsLoadingAudit(false);
       }
@@ -108,7 +122,7 @@ export function AuditLogsTab({
         method: "POST",
         headers: getAuthHeaders({ "Content-Type": "application/json" }),
         credentials: "include",
-        body: JSON.stringify({ days }),
+        body: JSON.stringify(days === 0 ? { all: true } : { days }),
       });
 
       if (res.status === 401) {
@@ -186,6 +200,20 @@ export function AuditLogsTab({
                   <td colSpan={6} className="py-12 text-center text-gray-400">
                     <RefreshCw className="w-6 h-6 animate-spin text-[#84BD3C] mx-auto mb-2" />
                     <span>Loading audit records...</span>
+                  </td>
+                </tr>
+              ) : fetchError ? (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-red-700 bg-red-50/40">
+                    <AlertCircle className="w-7 h-7 text-red-500 mx-auto mb-2" />
+                    <p className="font-bold text-xs">{fetchError}</p>
+                    <button
+                      type="button"
+                      onClick={() => void fetchAuditLogs(auditPage, false)}
+                      className="mt-3 px-4 py-1.5 rounded-lg bg-[#180D45] text-white text-xs font-bold hover:bg-[#2a1a6e] transition cursor-pointer"
+                    >
+                      Retry Loading
+                    </button>
                   </td>
                 </tr>
               ) : filteredAuditLogs.length === 0 ? (

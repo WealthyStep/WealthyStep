@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { supabaseServer } from "@/lib/supabase-server";
-import { recordAuditLog } from "@/lib/audit";
+import { recordAuditLog, extractRequestMetadata } from "@/lib/audit";
+import { maskAadhaar, maskBankAccount, maskPan } from "@/lib/pii-mask";
 import { validateBseStarAccountOpening } from "@/lib/bse-star-validation";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,18 @@ export async function GET(request: Request) {
     const safeQuery = query.replace(/[,()\\]/g, "");
     const status = (searchParams.get("status") || "").trim();
     const isKycDone = (searchParams.get("isKycDone") || "").trim();
+    const isFullExport = searchParams.get("export") === "1";
+
+    const minimizeListItem = (a: any) =>
+      isFullExport
+        ? a
+        : {
+            ...a,
+            pan_number: maskPan(a.pan_number),
+            aadhar_number: maskAadhaar(a.aadhar_number),
+            account_number: maskBankAccount(a.account_number),
+            pii_masked: true,
+          };
 
     let dbQuery = supabaseServer
       .from("bse_star_mf_accounts")
@@ -115,8 +128,21 @@ export async function GET(request: Request) {
           );
         }
 
+        if (isFullExport) {
+          const meta = extractRequestMetadata(request);
+          await recordAuditLog({
+            actor: auth.user.email || "admin",
+            actorId: auth.user.id,
+            action: "MUTUAL_FUND_LIST_EXPORTED",
+            targetType: "bse_star_mf_account",
+            ipAddress: meta.ipAddress,
+            userAgent: meta.userAgent,
+            details: { count: filtered.length, source: "audit_fallback" },
+          });
+        }
+
         return NextResponse.json({
-          accounts: filtered,
+          accounts: filtered.map(minimizeListItem),
           total: filtered.length,
           source: "audit_fallback",
         });
@@ -211,8 +237,21 @@ export async function GET(request: Request) {
       }
     } catch {}
 
+    if (isFullExport) {
+      const meta = extractRequestMetadata(request);
+      await recordAuditLog({
+        actor: auth.user.email || "admin",
+        actorId: auth.user.id,
+        action: "MUTUAL_FUND_LIST_EXPORTED",
+        targetType: "bse_star_mf_account",
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        details: { count: mergedAccounts.length, source: mergedAccounts.length > primaryAccounts.length ? "primary_with_audit_fallback" : "primary_db" },
+      });
+    }
+
     return NextResponse.json({
-      accounts: mergedAccounts,
+      accounts: mergedAccounts.map(minimizeListItem),
       total: mergedAccounts.length,
       source: mergedAccounts.length > primaryAccounts.length ? "primary_with_audit_fallback" : "primary_db",
     });

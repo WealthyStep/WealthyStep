@@ -101,41 +101,31 @@ export async function POST(req: Request) {
         throw dbError;
       }
     } catch (insertErr: any) {
-      console.warn(
-        "Enquiries table write fallback to audit_logs:",
-        insertErr?.message || insertErr
-      );
+      console.error("Primary enquiries insert failed:", insertErr?.message || insertErr);
       try {
-        const { data: auditSaved } = await supabaseServer
-          .from("audit_logs")
-          .insert({
-            actor: `lead:${parsed.phone}`,
-            action: "CONTACT_ENQUIRY",
-            target_type: "enquiries",
-            target_id: refId,
-            details: {
-              ref_id: refId,
-              name: parsed.name,
-              email: parsed.email,
-              phone: parsed.phone,
-              service: parsed.service,
-              message: parsed.message || "",
-              source: parsed.source || "Website Contact",
-              status: "New",
-              email_status: "pending",
-            },
-            ip_address: ipAddress !== "unknown" ? ipAddress : null,
-          })
-          .select("id")
-          .single();
+        await supabaseServer.from("audit_logs").insert({
+          actor: "system",
+          action: "ENQUIRY_PERSISTENCE_FAILED",
+          target_type: "enquiries",
+          target_id: refId,
+          result: "failure",
+          details: {
+            ref_id: refId,
+            errorCode: insertErr?.code || "DB_INSERT_ERROR",
+            errorMessage: insertErr?.message || "Primary table insert failed",
+          },
+          ip_address: ipAddress !== "unknown" ? ipAddress : null,
+        });
+      } catch {}
 
-        if (auditSaved) {
-          persisted = true;
-          enquiryDbId = auditSaved.id;
-        }
-      } catch (auditErr) {
-        console.error("Critical: Failed to persist inquiry to audit_logs:", auditErr);
-      }
+      return NextResponse.json(
+        {
+          error:
+            "We could not durably save your inquiry right now. Please retry in a moment or call +91 90009 29666.",
+          retryable: true,
+        },
+        { status: 503 }
+      );
     }
 
     // 5. Email Notification Delivery
@@ -253,10 +243,13 @@ export async function POST(req: Request) {
         .eq("ref_id", refId);
     } catch {}
 
-    // Return honest, validated result (never mock success when nothing was saved!)
-    if (!persisted && !emailSent) {
+    // Return honest, validated result (never report success when primary DB persistence failed)
+    if (!persisted) {
       return NextResponse.json(
-        { error: "We are currently experiencing technical difficulties. Please call us directly at +91 90009 29666." },
+        {
+          error: "We are currently experiencing technical difficulties saving your inquiry. Please retry or call +91 90009 29666.",
+          retryable: true,
+        },
         { status: 503 }
       );
     }

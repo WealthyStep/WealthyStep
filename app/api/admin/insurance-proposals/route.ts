@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { supabaseServer } from "@/lib/supabase-server";
-import { recordAuditLog } from "@/lib/audit";
+import { recordAuditLog, extractRequestMetadata } from "@/lib/audit";
+import { maskAadhaar, maskBankAccount, maskPan } from "@/lib/pii-mask";
 import { validateHealthInsuranceProposal } from "@/lib/health-insurance-validation";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,18 @@ export async function GET(request: Request) {
     const safeQuery = query.replace(/[,()\\]/g, "");
     const status = (searchParams.get("status") || "").trim();
     const policyType = (searchParams.get("policyType") || "").trim();
+    const isFullExport = searchParams.get("export") === "1";
+
+    const minimizeListItem = (p: any) =>
+      isFullExport
+        ? p
+        : {
+            ...p,
+            proposer_pan: maskPan(p.proposer_pan),
+            proposer_aadhar: maskAadhaar(p.proposer_aadhar),
+            nominee_bank_account_number: maskBankAccount(p.nominee_bank_account_number),
+            pii_masked: true,
+          };
 
     let dbQuery = supabaseServer
       .from("health_insurance_proposals")
@@ -120,8 +133,21 @@ export async function GET(request: Request) {
           issuedCount: fallbackProposals.filter((p) => p.status === "Policy Issued").length,
         };
 
+        if (isFullExport) {
+          const meta = extractRequestMetadata(request);
+          await recordAuditLog({
+            actor: auth.user.email || "admin",
+            actorId: auth.user.id,
+            action: "HEALTH_INSURANCE_LIST_EXPORTED",
+            targetType: "health_insurance_proposal",
+            ipAddress: meta.ipAddress,
+            userAgent: meta.userAgent,
+            details: { count: filtered.length, source: "audit_fallback" },
+          });
+        }
+
         return NextResponse.json({
-          proposals: filtered,
+          proposals: filtered.map(minimizeListItem),
           metrics,
           count: filtered.length,
           source: "audit_fallback",
@@ -246,8 +272,21 @@ export async function GET(request: Request) {
       issuedCount: mergedProposals.filter((p) => p.status === "Policy Issued").length,
     };
 
+    if (isFullExport) {
+      const meta = extractRequestMetadata(request);
+      await recordAuditLog({
+        actor: auth.user.email || "admin",
+        actorId: auth.user.id,
+        action: "HEALTH_INSURANCE_LIST_EXPORTED",
+        targetType: "health_insurance_proposal",
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        details: { count: mergedProposals.length, source: mergedProposals.length > allProposals.length ? "database_with_audit_fallback" : "database" },
+      });
+    }
+
     return NextResponse.json({
-      proposals: mergedProposals,
+      proposals: mergedProposals.map(minimizeListItem),
       metrics,
       count: mergedProposals.length,
       source: mergedProposals.length > allProposals.length ? "database_with_audit_fallback" : "database",

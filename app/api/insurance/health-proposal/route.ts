@@ -129,7 +129,7 @@ export async function POST(request: Request) {
     }).format(new Date());
 
     let proposalId = `ws-hip-${Date.now().toString(36)}`;
-    let persistedVia = "primary_db";
+    const persistedVia = "primary_db";
 
     // 5. Database Insertion with Fail-Safe Fallbacks
     const baseHealthPayload = {
@@ -215,44 +215,47 @@ export async function POST(request: Request) {
         proposalId = inserted.id;
       }
     } catch (dbErr: any) {
-      console.warn("Primary health_insurance_proposals insert notice, falling back to audit_logs:", dbErr?.message);
-      persistedVia = "audit_log_fallback";
-
+      console.error("Primary health_insurance_proposals insert failed:", dbErr?.message);
       await recordAuditLog({
-        actor: `proposer:${sanitized.proposerEmail}`,
-        action: "HEALTH_INSURANCE_PROPOSAL",
+        actor: "system",
+        action: "HEALTH_INSURANCE_PERSISTENCE_FAILED",
         targetType: "health_insurance_proposals",
         targetId: proposalId,
+        result: "failure",
         details: {
-          ...sanitized,
-          finalNomineeAddress,
-          submissionTime,
-          fallbackReason: dbErr?.message,
-        },
-        ipAddress,
-      });
-    }
-
-    // 6. Record Audit Log for successful receipt
-    if (persistedVia === "primary_db") {
-      recordAuditLog({
-        actor: `proposer:${sanitized.proposerEmail}`,
-        action: "HEALTH_INSURANCE_PROPOSAL_RECEIVED",
-        targetType: "health_insurance_proposals",
-        targetId: proposalId,
-        details: {
-          proposerName: sanitized.proposerName,
-          proposerPan: sanitized.proposerPan,
-          proposerMobile: sanitized.proposerMobile,
-          companyName: sanitized.companyName || "",
-          employmentId: sanitized.employmentId || "",
-          policyType: sanitized.policyType,
-          adultsCount: sanitized.adultsCount,
-          kidsCount: sanitized.kidsCount,
+          errorCode: dbErr?.code || "DB_INSERT_ERROR",
+          errorMessage: dbErr?.message || "Primary table insert failed",
         },
         ipAddress,
       }).catch(() => {});
+
+      return NextResponse.json(
+        {
+          error:
+            "We could not durably save your health insurance proposal right now. Your form details are preserved—please retry in a moment.",
+          retryable: true,
+        },
+        { status: 503 }
+      );
     }
+
+    // 6. Record Audit Log for successful receipt (sanitized metadata only)
+    recordAuditLog({
+      actor: `proposer:${sanitized.proposerEmail}`,
+      action: "HEALTH_INSURANCE_PROPOSAL_RECEIVED",
+      targetType: "health_insurance_proposals",
+      targetId: proposalId,
+      details: {
+        proposerName: sanitized.proposerName,
+        companyName: sanitized.companyName || "",
+        employmentId: sanitized.employmentId || "",
+        policyType: sanitized.policyType,
+        adultsCount: sanitized.adultsCount,
+        kidsCount: sanitized.kidsCount,
+        persistedVia: "primary_db",
+      },
+      ipAddress,
+    }).catch(() => {});
 
     // 7. Instant Admin Email Notification
     try {

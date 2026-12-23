@@ -35,7 +35,7 @@ export function TickerBar() {
         <div 
           className={cn(
             "flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
-            isPositive ? "bg-positive/20 text-positive" : "bg-negative/20 text-negative"
+            isPositive ? "bg-positive/20 text-positive" : "bg-negative/20 text-rose-300"
           )}
         >
           {isPositive ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}

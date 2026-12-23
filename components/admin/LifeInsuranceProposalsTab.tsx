@@ -40,6 +40,9 @@ import {
 import { exportRecordToExcel, exportListToExcel } from "@/lib/admin-excel-export";
 import { StatusMultiSelectFilter } from "./StatusMultiSelectFilter";
 import { InlineNotesCell } from "./InlineNotesCell";
+import { maskPan, maskAadhaar, maskBankAccount } from "@/lib/pii-mask";
+import { adminFetch } from "@/lib/admin-fetch";
+import { SensitiveFieldToggle } from "./SensitiveFieldToggle";
 
 export interface LifeInsuranceProposalRecord {
   id: string;
@@ -159,6 +162,7 @@ export function LifeInsuranceProposalsTab({
 }: LifeInsuranceProposalsTabProps) {
   const [proposals, setProposals] = useState<LifeInsuranceProposalRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilters, setStatusFilters] = useState<string[]>([]);
   const [empFilter, setEmpFilter] = useState("ALL");
@@ -176,6 +180,8 @@ export function LifeInsuranceProposalsTab({
 
   // Detail Modal
   const [selectedProposal, setSelectedProposal] = useState<LifeInsuranceProposalRecord | null>(null);
+  const [isPiiRevealed, setIsPiiRevealed] = useState(false);
+  const [isRevealingPii, setIsRevealingPii] = useState(false);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
   // Follow-up state
@@ -220,18 +226,22 @@ export function LifeInsuranceProposalsTab({
 
       if (!res.ok) {
         const err = await res.json();
-        if (!isSilent) showFeedback("error", err.error || "Failed to load life insurance proposals");
+        const msg = err.error || "Failed to load life insurance proposals";
+        setFetchError(msg);
+        if (!isSilent) showFeedback("error", msg);
         if (!isSilent) setIsLoading(false);
         return;
       }
 
       const data = await res.json();
+      setFetchError(null);
       setProposals(data.proposals || []);
       if (onTotalCountChange) {
         onTotalCountChange(data.total || 0);
       }
     } catch (err: any) {
       console.error("fetchProposals error:", err);
+      setFetchError("Network error while loading life insurance proposals");
       if (!isSilent) showFeedback("error", "Network error while loading life insurance proposals");
     } finally {
       if (!isSilent) setIsLoading(false);
@@ -484,12 +494,34 @@ export function LifeInsuranceProposalsTab({
     }
   };
 
-  // Export CSV
-  const handleExportCsv = () => {
+  // Export CSV (authorized server export with ?export=1 + audit log)
+  const handleExportCsv = async () => {
     if (filteredProposals.length === 0) {
       showFeedback("error", "No proposals to export");
       return;
     }
+
+    let exportRecords = filteredProposals;
+    try {
+      const headers: Record<string, string> = {};
+      if (authToken && authToken !== "cookie-authenticated") {
+        headers["Authorization"] = `Bearer ${authToken}`;
+      }
+      const res = await adminFetch(
+        "/api/admin/life-insurance-proposals/?export=1",
+        { headers, cache: "no-store" },
+        authToken,
+        handleSessionExpired
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const filteredIds = new Set(filteredProposals.map((p) => p.id));
+        const unmasked = (data?.proposals || []).filter((p: LifeInsuranceProposalRecord) =>
+          filteredIds.has(p.id)
+        );
+        if (unmasked.length > 0) exportRecords = unmasked;
+      }
+    } catch {}
 
     const headers = [
       "ID",
@@ -511,7 +543,7 @@ export function LifeInsuranceProposalsTab({
       "Submission Date",
     ];
 
-    const rows = filteredProposals.map((p) => [
+    const rows = exportRecords.map((p) => [
       p.id,
       p.full_name,
       p.proposer_mobile,
@@ -538,18 +570,40 @@ export function LifeInsuranceProposalsTab({
       headers: [...headers.slice(0, -1), "Notes", "Submission Date"],
       rows,
     })
-      .then(() => showFeedback("success", `Exported ${filteredProposals.length} proposals to Excel`))
+      .then(() => showFeedback("success", `Exported ${exportRecords.length} proposals to Excel`))
       .catch(() => showFeedback("error", "Failed to export Excel"));
   };
 
-  // Export JSON
-  const handleExportJson = () => {
+  // Export JSON (authorized server export with ?export=1 + audit log)
+  const handleExportJson = async () => {
     if (filteredProposals.length === 0) {
       showFeedback("error", "No proposals to export");
       return;
     }
 
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(filteredProposals, null, 2));
+    let exportRecords = filteredProposals;
+    try {
+      const headers: Record<string, string> = {};
+      if (authToken && authToken !== "cookie-authenticated") {
+        headers["Authorization"] = `Bearer ${authToken}`;
+      }
+      const res = await adminFetch(
+        "/api/admin/life-insurance-proposals/?export=1",
+        { headers, cache: "no-store" },
+        authToken,
+        handleSessionExpired
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const filteredIds = new Set(filteredProposals.map((p) => p.id));
+        const unmasked = (data?.proposals || []).filter((p: LifeInsuranceProposalRecord) =>
+          filteredIds.has(p.id)
+        );
+        if (unmasked.length > 0) exportRecords = unmasked;
+      }
+    } catch {}
+
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportRecords, null, 2));
     const dlAnchor = document.createElement("a");
     dlAnchor.setAttribute("href", dataStr);
     dlAnchor.setAttribute("download", `life-insurance-proposals-${new Date().toISOString().slice(0, 10)}.json`);
@@ -558,8 +612,57 @@ export function LifeInsuranceProposalsTab({
     dlAnchor.remove();
   };
 
-  const handleExportSingleExcel = async (prop: LifeInsuranceProposalRecord) => {
+  const fetchFullProposal = useCallback(
+    async (
+      prop: LifeInsuranceProposalRecord,
+      mode: "view" | "reveal" | "export" = "view"
+    ): Promise<LifeInsuranceProposalRecord> => {
+      if (mode === "view" && !(prop as any).pii_masked) return prop;
+      try {
+        const headers: Record<string, string> = {};
+        if (authToken && authToken !== "cookie-authenticated") {
+          headers["Authorization"] = `Bearer ${authToken}`;
+        }
+        const query = mode === "reveal" ? "?reveal=1" : mode === "export" ? "?export=1" : "";
+        const res = await adminFetch(
+          `/api/admin/life-insurance-proposals/${prop.id}/${query}`,
+          { headers, cache: "no-store" },
+          authToken,
+          handleSessionExpired
+        );
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.proposal) return data.proposal;
+        }
+      } catch {}
+      return prop;
+    },
+    [authToken, handleSessionExpired]
+  );
+
+  const handleOpenProposalDetail = async (prop: LifeInsuranceProposalRecord) => {
+    setIsPiiRevealed(false);
+    setSelectedProposal(prop);
+    setIsDetailModalOpen(true);
+    const hydrated = await fetchFullProposal(prop, "view");
+    setSelectedProposal((prev) => (prev && prev.id === hydrated.id ? hydrated : prev));
+  };
+
+  const handleRevealProposalPii = async () => {
+    if (!selectedProposal) return;
+    setIsRevealingPii(true);
     try {
+      const full = await fetchFullProposal(selectedProposal, "reveal");
+      setSelectedProposal((prev) => (prev && prev.id === full.id ? full : prev));
+      setIsPiiRevealed(true);
+    } finally {
+      setIsRevealingPii(false);
+    }
+  };
+
+  const handleExportSingleExcel = async (rawProp: LifeInsuranceProposalRecord) => {
+    try {
+      const prop = await fetchFullProposal(rawProp, "export");
       const fileRows: Array<Array<unknown>> = [];
       const addFiles = (category: string, files?: LifeInsuranceFileMeta[]) => {
         (files || []).forEach((f) => {
@@ -933,6 +1036,18 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
             <div className="w-6 h-6 border-2 border-[#180D45] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
             Loading Life &amp; Term Insurance proposals...
           </div>
+        ) : fetchError ? (
+          <div className="p-12 text-center text-xs text-rose-700 space-y-2">
+            <ShieldCheck className="w-10 h-10 text-rose-300 mx-auto mb-2" />
+            <div className="font-bold">Failed to load proposals: {fetchError}</div>
+            <button
+              type="button"
+              onClick={() => void fetchProposals()}
+              className="px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-xs font-bold hover:bg-rose-100"
+            >
+              Retry Sync
+            </button>
+          </div>
         ) : filteredProposals.length === 0 ? (
           <div className="p-12 text-center text-xs text-gray-500">
             <ShieldCheck className="w-10 h-10 text-gray-300 mx-auto mb-2" />
@@ -968,7 +1083,7 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
                         <div className="text-gray-500 text-[11px] flex items-center gap-1.5 mt-0.5 whitespace-nowrap">
                           <span>+91 {prop.proposer_mobile}</span>
                           <span>&bull;</span>
-                          <span className="font-mono">{prop.pan_number}</span>
+                          <span className="font-mono">{maskPan(prop.pan_number)}</span>
                         </div>
                       </td>
 
@@ -1041,10 +1156,7 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
-                            onClick={() => {
-                              setSelectedProposal(prop);
-                              setIsDetailModalOpen(true);
-                            }}
+                            onClick={() => void handleOpenProposalDetail(prop)}
                             className="p-1.5 rounded-lg border border-gray-200 text-gray-700 hover:bg-[#180D45] hover:text-white transition-colors"
                             title="View Full Details & Follow-up Notes"
                           >
@@ -1175,7 +1287,18 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
                   <div><strong>Address:</strong> {selectedProposal.nominee_address}</div>
                   <div><strong>Bank Name:</strong> {selectedProposal.nominee_bank_name}</div>
                   <div><strong>A/C Holder Name:</strong> {selectedProposal.nominee_bank_account_name}</div>
-                  <div><strong>A/C Number:</strong> <span className="font-mono">{selectedProposal.nominee_bank_account_number}</span></div>
+                  <div>
+                    <strong>A/C Number:</strong>{" "}
+                    <SensitiveFieldToggle
+                      maskedValue={maskBankAccount(selectedProposal.nominee_bank_account_number)}
+                      fullValue={selectedProposal.nominee_bank_account_number}
+                      isRevealed={isPiiRevealed}
+                      isLoading={isRevealingPii}
+                      onReveal={() => void handleRevealProposalPii()}
+                      onHide={() => setIsPiiRevealed(false)}
+                      valueClassName="font-mono"
+                    />
+                  </div>
                   <div><strong>IFSC:</strong> <span className="font-mono">{selectedProposal.nominee_bank_ifsc}</span></div>
                   <div><strong>A/C Type:</strong> {selectedProposal.nominee_bank_account_type}</div>
                 </div>
@@ -1187,10 +1310,43 @@ CREATE POLICY "Service role full access on life_insurance_proposals" ON public.l
                   5. Proposer Bank &amp; Uploaded Documents
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-gray-700">
-                  <div><strong>Aadhaar Number:</strong> <span className="font-mono font-bold">{selectedProposal.aadhar_number}</span></div>
-                  <div><strong>PAN Number:</strong> <span className="font-mono font-bold text-[#180D45]">{selectedProposal.pan_number}</span></div>
+                  <div>
+                    <strong>Aadhaar Number:</strong>{" "}
+                    <SensitiveFieldToggle
+                      maskedValue={maskAadhaar(selectedProposal.aadhar_number)}
+                      fullValue={selectedProposal.aadhar_number}
+                      isRevealed={isPiiRevealed}
+                      isLoading={isRevealingPii}
+                      onReveal={() => void handleRevealProposalPii()}
+                      onHide={() => setIsPiiRevealed(false)}
+                      valueClassName="font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <strong>PAN Number:</strong>{" "}
+                    <SensitiveFieldToggle
+                      maskedValue={maskPan(selectedProposal.pan_number)}
+                      fullValue={selectedProposal.pan_number}
+                      isRevealed={isPiiRevealed}
+                      isLoading={isRevealingPii}
+                      onReveal={() => void handleRevealProposalPii()}
+                      onHide={() => setIsPiiRevealed(false)}
+                      valueClassName="font-mono font-bold text-[#180D45]"
+                    />
+                  </div>
                   <div><strong>Bank Name:</strong> {selectedProposal.proposer_bank_name} ({selectedProposal.proposer_bank_branch})</div>
-                  <div><strong>Account Number:</strong> <span className="font-mono">{selectedProposal.proposer_bank_account_number}</span></div>
+                  <div>
+                    <strong>Account Number:</strong>{" "}
+                    <SensitiveFieldToggle
+                      maskedValue={maskBankAccount(selectedProposal.proposer_bank_account_number)}
+                      fullValue={selectedProposal.proposer_bank_account_number}
+                      isRevealed={isPiiRevealed}
+                      isLoading={isRevealingPii}
+                      onReveal={() => void handleRevealProposalPii()}
+                      onHide={() => setIsPiiRevealed(false)}
+                      valueClassName="font-mono"
+                    />
+                  </div>
                   <div><strong>IFSC Code:</strong> <span className="font-mono">{selectedProposal.proposer_bank_ifsc}</span></div>
                   <div><strong>Name in Bank:</strong> {selectedProposal.proposer_bank_account_name}</div>
                 </div>

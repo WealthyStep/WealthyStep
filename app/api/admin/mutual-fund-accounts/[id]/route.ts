@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { supabaseServer } from "@/lib/supabase-server";
-import { recordAuditLog } from "@/lib/audit";
+import { recordAuditLog, extractRequestMetadata } from "@/lib/audit";
+import { maskAadhaar, maskBankAccount, maskPan } from "@/lib/pii-mask";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,33 @@ export async function GET(
 
   try {
     const { id } = await params;
+    const { searchParams } = new URL(request.url);
+    const isReveal = searchParams.get("reveal") === "1";
+    const isExport = searchParams.get("export") === "1";
+    const includeSensitive = isReveal || isExport;
+
+    const formatAccount = (a: any) =>
+      includeSensitive
+        ? { ...a, pii_masked: false }
+        : {
+            ...a,
+            pan_number: maskPan(a.pan_number),
+            aadhar_number: maskAadhaar(a.aadhar_number),
+            account_number: maskBankAccount(a.account_number),
+            pii_masked: true,
+          };
+
+    const auditAction = isReveal
+      ? "MUTUAL_FUND_PII_REVEALED"
+      : isExport
+      ? "MUTUAL_FUND_RECORD_EXPORTED"
+      : "MUTUAL_FUND_ACCOUNT_VIEWED";
+
+    const auditDetails = isReveal
+      ? { fieldsRevealed: ["pan_number", "aadhar_number", "account_number"] }
+      : isExport
+      ? { format: "xlsx" }
+      : undefined;
 
     // 1. Try Primary DB
     const { data: account, error } = await supabaseServer
@@ -38,7 +66,18 @@ export async function GET(
       .single();
 
     if (account) {
-      return NextResponse.json({ account });
+      const meta = extractRequestMetadata(request);
+      await recordAuditLog({
+        actor: auth.user.email || "admin",
+        actorId: auth.user.id,
+        action: auditAction,
+        targetType: "mutual_fund_account",
+        targetId: id,
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        details: auditDetails,
+      });
+      return NextResponse.json({ account: formatAccount(account) });
     }
 
     // 2. Fail-Safe: Audit Log Fallback (match by target_id or id)
@@ -85,7 +124,18 @@ export async function GET(
         created_at: auditRow.created_at,
         updated_at: auditRow.created_at,
       };
-      return NextResponse.json({ account: fallback });
+      const meta = extractRequestMetadata(request);
+      await recordAuditLog({
+        actor: auth.user.email || "admin",
+        actorId: auth.user.id,
+        action: auditAction,
+        targetType: "mutual_fund_account",
+        targetId: id,
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        details: auditDetails,
+      });
+      return NextResponse.json({ account: formatAccount(fallback) });
     }
 
     return NextResponse.json({ error: "Account application record not found" }, { status: 404 });
@@ -198,6 +248,18 @@ export async function PATCH(
         .update({ details: updatedDetails })
         .eq("id", auditRow.id);
 
+      await recordAuditLog({
+        actor: auth.user.email || "admin",
+        actorId: auth.user.id,
+        action: "MUTUAL_FUNDS_ACCOUNT_UPDATED",
+        module: "mutual_funds",
+        targetType: "mutual_fund_account",
+        targetId: auditRow.target_id || auditRow.id,
+        result: "success",
+        ipAddress,
+        details: { persistedVia: "audit_log_fallback", status: updatedDetails.status },
+      });
+
       const returnedAccount = {
         id: auditRow.target_id || auditRow.id,
         full_name: updatedDetails.fullName || updatedDetails.full_name || "Applicant",
@@ -235,11 +297,12 @@ export async function DELETE(
       return NextResponse.json({ error: deleteErr.message }, { status: 500 });
     }
 
-    // 2. Also delete from Audit Log fallback if present
+    // 2. Delete ONLY submission fallback rows (preserve historical _UPDATED/_VIEWED audit trail)
     const { error: auditDelErr } = await supabaseServer
       .from("audit_logs")
       .delete()
-      .eq("target_id", id);
+      .eq("target_id", id)
+      .in("action", ["BSE_STAR_MF_APPLICATION_SUBMITTED", "MUTUAL_FUNDS_ACCOUNT_SUBMITTED"]);
 
     if (auditDelErr) {
       return NextResponse.json({ error: auditDelErr.message }, { status: 500 });

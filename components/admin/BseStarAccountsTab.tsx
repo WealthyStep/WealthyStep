@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 import { BseStarNominee, BseStarFileMeta } from "@/lib/bse-star-validation";
 import { supabaseBrowser } from "@/lib/supabase-browser";
+import { adminFetch } from "@/lib/admin-fetch";
 import {
   DateFilterControls,
   DateFilterValue,
@@ -44,6 +45,8 @@ import {
 import { exportRecordToExcel, exportListToExcel } from "@/lib/admin-excel-export";
 import { StatusMultiSelectFilter } from "./StatusMultiSelectFilter";
 import { InlineNotesCell } from "./InlineNotesCell";
+import { maskPan, maskAadhaar, maskBankAccount } from "@/lib/pii-mask";
+import { SensitiveFieldToggle } from "./SensitiveFieldToggle";
 
 export interface BseStarAccountRecord {
   id: string;
@@ -148,6 +151,8 @@ export function BseStarAccountsTab({
 
   // Detail Modal
   const [selectedAccount, setSelectedAccount] = useState<BseStarAccountRecord | null>(null);
+  const [isPiiRevealed, setIsPiiRevealed] = useState(false);
+  const [isRevealingPii, setIsRevealingPii] = useState(false);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
   // Follow-up state inside modal
@@ -165,11 +170,15 @@ export function BseStarAccountsTab({
 
   // Copied SQL state
   const [isSqlCopied, setIsSqlCopied] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   // 1. Fetch Accounts (supports silent background sync for live updates)
   const fetchAccounts = useCallback(async (isSilent = false) => {
     if (!authToken) return;
-    if (!isSilent) setIsLoading(true);
+    if (!isSilent) {
+      setIsLoading(true);
+      setFetchError(null);
+    }
 
     try {
       const params = new URLSearchParams();
@@ -180,31 +189,44 @@ export function BseStarAccountsTab({
       if (authToken && authToken !== "cookie-authenticated") {
         authHeaders["Authorization"] = `Bearer ${authToken}`;
       }
-      const res = await fetch(`/api/admin/bse-star-accounts/?${params.toString()}`, {
-        headers: authHeaders,
-        credentials: "include",
-      });
+      const res = await adminFetch(
+        `/api/admin/bse-star-accounts/?${params.toString()}`,
+        {
+          headers: authHeaders,
+          cache: "no-store",
+        },
+        authToken,
+        handleSessionExpired
+      );
 
       if (res.status === 401) {
-        handleSessionExpired();
         return;
       }
 
       if (!res.ok) {
-        const err = await res.json();
-        if (!isSilent) showFeedback("error", err.error || "Failed to load Mutual Fund accounts");
-        if (!isSilent) setIsLoading(false);
+        const err = await res.json().catch(() => ({}));
+        const msg = err.error || "Failed to load Mutual Fund accounts";
+        if (!isSilent) {
+          setFetchError(msg);
+          showFeedback("error", msg);
+          setIsLoading(false);
+        }
         return;
       }
 
       const data = await res.json();
+      setFetchError(null);
       setAccounts(data.accounts || []);
       if (onTotalCountChange) {
         onTotalCountChange(data.total || 0);
       }
     } catch (err: any) {
       console.error("fetchAccounts error:", err);
-      if (!isSilent) showFeedback("error", "Network error while loading Mutual Fund accounts");
+      const msg = "Network error while loading Mutual Fund accounts";
+      if (!isSilent) {
+        setFetchError(msg);
+        showFeedback("error", msg);
+      }
     } finally {
       if (!isSilent) setIsLoading(false);
     }
@@ -457,12 +479,34 @@ export function BseStarAccountsTab({
     }
   };
 
-  // Export CSV
-  const handleExportCsv = () => {
+  // Export CSV (authorized server export with ?export=1 + audit log)
+  const handleExportCsv = async () => {
     if (filteredAccounts.length === 0) {
       showFeedback("error", "No accounts to export");
       return;
     }
+
+    let exportRecords = filteredAccounts;
+    try {
+      const headers: Record<string, string> = {};
+      if (authToken && authToken !== "cookie-authenticated") {
+        headers["Authorization"] = `Bearer ${authToken}`;
+      }
+      const res = await adminFetch(
+        "/api/admin/bse-star-accounts/?export=1",
+        { headers, cache: "no-store" },
+        authToken,
+        handleSessionExpired
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const filteredIds = new Set(filteredAccounts.map((a) => a.id));
+        const unmasked = (data?.accounts || []).filter((a: BseStarAccountRecord) =>
+          filteredIds.has(a.id)
+        );
+        if (unmasked.length > 0) exportRecords = unmasked;
+      }
+    } catch {}
 
     const headers = [
       "ID",
@@ -485,7 +529,7 @@ export function BseStarAccountsTab({
       "Submission Date",
     ];
 
-    const rows = filteredAccounts.map((a) => [
+    const rows = exportRecords.map((a) => [
       a.id,
       a.full_name,
       a.mobile,
@@ -513,18 +557,40 @@ export function BseStarAccountsTab({
       headers: [...headers.slice(0, -1), "Notes", "Submission Date"],
       rows,
     })
-      .then(() => showFeedback("success", `Exported ${filteredAccounts.length} accounts to Excel`))
+      .then(() => showFeedback("success", `Exported ${exportRecords.length} accounts to Excel`))
       .catch(() => showFeedback("error", "Failed to export Excel"));
   };
 
-  // Export JSON
-  const handleExportJson = () => {
+  // Export JSON (authorized server export with ?export=1 + audit log)
+  const handleExportJson = async () => {
     if (filteredAccounts.length === 0) {
       showFeedback("error", "No accounts to export");
       return;
     }
 
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(filteredAccounts, null, 2));
+    let exportRecords = filteredAccounts;
+    try {
+      const headers: Record<string, string> = {};
+      if (authToken && authToken !== "cookie-authenticated") {
+        headers["Authorization"] = `Bearer ${authToken}`;
+      }
+      const res = await adminFetch(
+        "/api/admin/bse-star-accounts/?export=1",
+        { headers, cache: "no-store" },
+        authToken,
+        handleSessionExpired
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const filteredIds = new Set(filteredAccounts.map((a) => a.id));
+        const unmasked = (data?.accounts || []).filter((a: BseStarAccountRecord) =>
+          filteredIds.has(a.id)
+        );
+        if (unmasked.length > 0) exportRecords = unmasked;
+      }
+    } catch {}
+
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportRecords, null, 2));
     const dlAnchor = document.createElement("a");
     dlAnchor.setAttribute("href", dataStr);
     dlAnchor.setAttribute("download", `mutual-fund-accounts-${new Date().toISOString().slice(0, 10)}.json`);
@@ -533,8 +599,57 @@ export function BseStarAccountsTab({
     dlAnchor.remove();
   };
 
-  const handleExportSingleExcel = async (acc: BseStarAccountRecord) => {
+  const fetchFullAccount = useCallback(
+    async (
+      acc: BseStarAccountRecord,
+      mode: "view" | "reveal" | "export" = "view"
+    ): Promise<BseStarAccountRecord> => {
+      if (mode === "view" && !(acc as any).pii_masked) return acc;
+      try {
+        const headers: Record<string, string> = {};
+        if (authToken && authToken !== "cookie-authenticated") {
+          headers["Authorization"] = `Bearer ${authToken}`;
+        }
+        const query = mode === "reveal" ? "?reveal=1" : mode === "export" ? "?export=1" : "";
+        const res = await adminFetch(
+          `/api/admin/bse-star-accounts/${acc.id}/${query}`,
+          { headers, cache: "no-store" },
+          authToken,
+          handleSessionExpired
+        );
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.account) return data.account;
+        }
+      } catch {}
+      return acc;
+    },
+    [authToken, handleSessionExpired]
+  );
+
+  const handleOpenAccountDetail = async (acc: BseStarAccountRecord) => {
+    setIsPiiRevealed(false);
+    setSelectedAccount(acc);
+    setIsDetailModalOpen(true);
+    const hydrated = await fetchFullAccount(acc, "view");
+    setSelectedAccount((prev) => (prev && prev.id === hydrated.id ? hydrated : prev));
+  };
+
+  const handleRevealAccountPii = async () => {
+    if (!selectedAccount) return;
+    setIsRevealingPii(true);
     try {
+      const full = await fetchFullAccount(selectedAccount, "reveal");
+      setSelectedAccount((prev) => (prev && prev.id === full.id ? full : prev));
+      setIsPiiRevealed(true);
+    } finally {
+      setIsRevealingPii(false);
+    }
+  };
+
+  const handleExportSingleExcel = async (rawAcc: BseStarAccountRecord) => {
+    try {
+      const acc = await fetchFullAccount(rawAcc, "export");
       const fileRows: Array<Array<unknown>> = [];
       const addFiles = (category: string, files?: BseStarFileMeta[]) => {
         (files || []).forEach((f) => {
@@ -868,6 +983,18 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
             <div className="w-6 h-6 border-2 border-[#180D45] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
             Loading Mutual Fund applications...
           </div>
+        ) : fetchError ? (
+          <div className="p-12 text-center text-xs text-red-700 bg-red-50/40 space-y-3">
+            <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
+            <p className="font-bold">{fetchError}</p>
+            <button
+              type="button"
+              onClick={() => void fetchAccounts(false)}
+              className="px-4 py-1.5 rounded-lg bg-[#180D45] text-white font-bold hover:bg-[#2a1a6e] transition cursor-pointer"
+            >
+              Retry Loading
+            </button>
+          </div>
         ) : filteredAccounts.length === 0 ? (
           <div className="p-12 text-center text-xs text-gray-500">
             <TrendingUp className="w-10 h-10 text-gray-300 mx-auto mb-2" />
@@ -909,7 +1036,7 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
 
                       {/* PAN & KYC */}
                       <td className="py-3 px-3 whitespace-nowrap">
-                        <div className="font-mono font-bold text-[#180D45]">{acc.pan_number}</div>
+                        <div className="font-mono font-bold text-[#180D45]">{maskPan(acc.pan_number)}</div>
                         <div className="mt-1">
                           <span
                             className={`inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-bold border ${
@@ -927,7 +1054,7 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
                       <td className="py-3 px-3">
                         <div className="font-bold text-[#180D45]">{acc.bank_name}</div>
                         <div className="text-gray-500 font-mono text-[11px] whitespace-nowrap">
-                          {acc.account_number} ({acc.ifsc_code})
+                          {maskBankAccount(acc.account_number)} ({acc.ifsc_code})
                         </div>
                       </td>
 
@@ -976,10 +1103,7 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
-                            onClick={() => {
-                              setSelectedAccount(acc);
-                              setIsDetailModalOpen(true);
-                            }}
+                            onClick={() => void handleOpenAccountDetail(acc)}
                             className="p-1.5 rounded-lg border border-gray-200 text-gray-700 hover:bg-[#180D45] hover:text-white transition-colors"
                             title="View Full Details & Follow-up Notes"
                           >
@@ -1069,8 +1193,30 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-gray-700">
                   <div><strong>KYC Completed:</strong> {selectedAccount.is_kyc_done}</div>
-                  <div><strong>PAN Number:</strong> <span className="font-mono font-bold text-[#180D45]">{selectedAccount.pan_number}</span></div>
-                  <div><strong>Aadhaar Number:</strong> <span className="font-mono font-bold">{selectedAccount.aadhar_number}</span></div>
+                  <div>
+                    <strong>PAN Number:</strong>{" "}
+                    <SensitiveFieldToggle
+                      maskedValue={maskPan(selectedAccount.pan_number)}
+                      fullValue={selectedAccount.pan_number}
+                      isRevealed={isPiiRevealed}
+                      isLoading={isRevealingPii}
+                      onReveal={() => void handleRevealAccountPii()}
+                      onHide={() => setIsPiiRevealed(false)}
+                      valueClassName="font-mono font-bold text-[#180D45]"
+                    />
+                  </div>
+                  <div>
+                    <strong>Aadhaar Number:</strong>{" "}
+                    <SensitiveFieldToggle
+                      maskedValue={maskAadhaar(selectedAccount.aadhar_number)}
+                      fullValue={selectedAccount.aadhar_number}
+                      isRevealed={isPiiRevealed}
+                      isLoading={isRevealingPii}
+                      onReveal={() => void handleRevealAccountPii()}
+                      onHide={() => setIsPiiRevealed(false)}
+                      valueClassName="font-mono font-bold"
+                    />
+                  </div>
                 </div>
 
                 {/* Document Downloads/Previews */}
@@ -1126,7 +1272,18 @@ CREATE POLICY "Service role full access on bse_star_mf_accounts" ON public.bse_s
                   <div><strong>Account Holder:</strong> {selectedAccount.account_holder_name || selectedAccount.full_name}</div>
                   <div><strong>Bank Name:</strong> {selectedAccount.bank_name}</div>
                   <div><strong>Branch:</strong> {selectedAccount.bank_branch}</div>
-                  <div><strong>Account Number:</strong> <span className="font-mono font-bold">{selectedAccount.account_number}</span></div>
+                  <div>
+                    <strong>Account Number:</strong>{" "}
+                    <SensitiveFieldToggle
+                      maskedValue={maskBankAccount(selectedAccount.account_number)}
+                      fullValue={selectedAccount.account_number}
+                      isRevealed={isPiiRevealed}
+                      isLoading={isRevealingPii}
+                      onReveal={() => void handleRevealAccountPii()}
+                      onHide={() => setIsPiiRevealed(false)}
+                      valueClassName="font-mono font-bold"
+                    />
+                  </div>
                   <div><strong>Account Type:</strong> {selectedAccount.account_type}</div>
                   <div><strong>IFSC Code:</strong> <span className="font-mono font-bold">{selectedAccount.ifsc_code}</span></div>
                   <div><strong>MICR Code:</strong> {selectedAccount.micr_code || "—"}</div>

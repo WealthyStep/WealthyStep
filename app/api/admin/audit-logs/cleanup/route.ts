@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
-import { pruneOldAuditLogs, recordAuditLog } from "@/lib/audit";
+import { extractRequestMetadata } from "@/lib/audit";
+import { supabaseServer } from "@/lib/supabase-server";
 import { invalidateStorageMetricsCache } from "@/app/api/admin/storage/metrics/route";
 
 export async function POST(request: Request) {
@@ -22,19 +23,41 @@ export async function POST(request: Request) {
       retentionDays = body.days;
     }
 
-    const result = await pruneOldAuditLogs(retentionDays);
+    if (!supabaseServer) {
+      return NextResponse.json(
+        { error: "Database service unavailable. Atomic purge aborted safely." },
+        { status: 503 }
+      );
+    }
 
-    await recordAuditLog({
-      actor: auth.user.email || "admin",
-      action: "AUDIT_LOGS_PURGED",
-      targetType: "system",
-      details: {
-        retentionDays,
-        deletedAuditLogs: result.deletedAuditLogs,
-        deletedOtps: result.deletedOtps,
-        deletedSessions: result.deletedSessions,
-      },
+    const reqMeta = extractRequestMetadata(request);
+
+    // Atomic DB RPC ONLY: deletes non-protected logs & inserts AUDIT_LOGS_PURGED in one transaction.
+    // Never fall back to non-transactional deletion that could erase logs without recording the purge event.
+    const { data: rpcData, error: rpcError } = await supabaseServer.rpc("ws_purge_audit_logs", {
+      p_actor: auth.user.email || "admin",
+      p_actor_id: auth.user.id || null,
+      p_retention_days: retentionDays,
+      p_ip: reqMeta.ipAddress || null,
+      p_user_agent: reqMeta.userAgent || null,
     });
+
+    if (rpcError || !rpcData) {
+      console.error("Atomic ws_purge_audit_logs RPC failed:", rpcError);
+      return NextResponse.json(
+        {
+          error:
+            "Atomic audit purge RPC (ws_purge_audit_logs) is unavailable or failed. No audit logs were modified.",
+        },
+        { status: 503 }
+      );
+    }
+
+    const result = {
+      deletedAuditLogs: Number((rpcData as any).deletedAuditLogs ?? 0),
+      deletedOtps: Number((rpcData as any).deletedOtps ?? 0),
+      deletedSessions: Number((rpcData as any).deletedSessions ?? 0),
+    };
 
     invalidateStorageMetricsCache();
 

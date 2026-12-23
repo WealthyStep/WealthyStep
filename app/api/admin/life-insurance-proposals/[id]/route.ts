@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { supabaseServer } from "@/lib/supabase-server";
-import { recordAuditLog } from "@/lib/audit";
+import { recordAuditLog, extractRequestMetadata } from "@/lib/audit";
+import { maskAadhaar, maskBankAccount, maskPan } from "@/lib/pii-mask";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,41 @@ export async function GET(
 
   try {
     const { id } = await params;
+    const { searchParams } = new URL(request.url);
+    const isReveal = searchParams.get("reveal") === "1";
+    const isExport = searchParams.get("export") === "1";
+    const includeSensitive = isReveal || isExport;
+
+    const formatProposal = (p: any) =>
+      includeSensitive
+        ? { ...p, pii_masked: false }
+        : {
+            ...p,
+            pan_number: maskPan(p.pan_number),
+            aadhar_number: maskAadhaar(p.aadhar_number),
+            proposer_bank_account_number: maskBankAccount(p.proposer_bank_account_number),
+            nominee_bank_account_number: maskBankAccount(p.nominee_bank_account_number),
+            pii_masked: true,
+          };
+
+    const auditAction = isReveal
+      ? "LIFE_INSURANCE_PII_REVEALED"
+      : isExport
+      ? "LIFE_INSURANCE_RECORD_EXPORTED"
+      : "LIFE_INSURANCE_PROPOSAL_VIEWED";
+
+    const auditDetails = isReveal
+      ? {
+          fieldsRevealed: [
+            "pan_number",
+            "aadhar_number",
+            "proposer_bank_account_number",
+            "nominee_bank_account_number",
+          ],
+        }
+      : isExport
+      ? { format: "xlsx" }
+      : undefined;
 
     // 1. Try Primary DB
     const { data: proposal } = await supabaseServer
@@ -74,11 +110,22 @@ export async function GET(
       .maybeSingle();
 
     if (proposal) {
+      const meta = extractRequestMetadata(request);
+      await recordAuditLog({
+        actor: auth.user.email || "admin",
+        actorId: auth.user.id,
+        action: auditAction,
+        targetType: "life_insurance_proposal",
+        targetId: id,
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        details: auditDetails,
+      });
       return NextResponse.json({
-        proposal: {
+        proposal: formatProposal({
           ...proposal,
           status: normalizeLifeStatus(proposal.status),
-        },
+        }),
       });
     }
 
@@ -156,7 +203,18 @@ export async function GET(
         created_at: auditRow.created_at,
         updated_at: auditRow.created_at,
       };
-      return NextResponse.json({ proposal: fallback });
+      const meta = extractRequestMetadata(request);
+      await recordAuditLog({
+        actor: auth.user.email || "admin",
+        actorId: auth.user.id,
+        action: auditAction,
+        targetType: "life_insurance_proposal",
+        targetId: id,
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        details: auditDetails,
+      });
+      return NextResponse.json({ proposal: formatProposal(fallback) });
     }
 
     return NextResponse.json({ error: "Life insurance proposal not found" }, { status: 404 });
@@ -283,6 +341,18 @@ export async function PATCH(
         .update({ details: updatedDetails })
         .eq("id", auditRow.id);
 
+      await recordAuditLog({
+        actor: auth.user.email || "admin",
+        actorId: auth.user.id,
+        action: "LIFE_INSURANCE_PROPOSAL_UPDATED",
+        module: "life_insurance",
+        targetType: "life_insurance_proposal",
+        targetId: auditRow.target_id || auditRow.id,
+        result: "success",
+        ipAddress,
+        details: { persistedVia: "audit_log_fallback", status: updatedDetails.status },
+      });
+
       const returnedProposal = {
         id: auditRow.target_id || auditRow.id,
         full_name: updatedDetails.fullName || updatedDetails.full_name || "Applicant",
@@ -320,11 +390,12 @@ export async function DELETE(
       return NextResponse.json({ error: deleteErr.message }, { status: 500 });
     }
 
-    // 2. Also delete from Audit Log fallback if present
+    // 2. Delete ONLY the submission fallback row (preserve historical _UPDATED/_VIEWED audit trail)
     const { error: auditDelErr } = await supabaseServer
       .from("audit_logs")
       .delete()
-      .eq("target_id", id);
+      .eq("target_id", id)
+      .eq("action", "LIFE_INSURANCE_PROPOSAL_SUBMITTED");
 
     if (auditDelErr) {
       return NextResponse.json({ error: auditDelErr.message }, { status: 500 });

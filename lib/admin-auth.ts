@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
 import type { User } from "@supabase/supabase-js";
@@ -13,6 +14,53 @@ interface CachedUser {
 }
 const tokenCache = new Map<string, CachedUser>();
 const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const revokedTokens = new Map<string, number>();
+const REVOCATION_RETENTION_DAYS = Math.max(
+  7,
+  Number.parseInt(process.env.ADMIN_REVOCATION_RETENTION_DAYS || "30", 10) || 30
+);
+const REVOKED_TTL_MS = REVOCATION_RETENTION_DAYS * 24 * 60 * 60 * 1000; // Default 30 days (covers server-side session & 7d cookie lifetime)
+
+function sha256Hex(value: string): string {
+  return crypto.createHash("sha256").update(value).digest("hex");
+}
+
+function decodeJwtPayload(token: string): Record<string, any> | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    return JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+}
+
+export function getSessionRevocationInfo(token: string): {
+  primaryKey: string;
+  keys: string[];
+  userId: string | null;
+  expiresAtMs: number;
+} {
+  const tokenKey = `tok:${sha256Hex(token)}`;
+  const payload = decodeJwtPayload(token);
+  const sessionId =
+    typeof payload?.session_id === "string" && payload.session_id.trim()
+      ? payload.session_id.trim()
+      : null;
+  const sessionKey = sessionId ? `sid:${sha256Hex(sessionId)}` : null;
+  const userId =
+    typeof payload?.sub === "string" && payload.sub.trim() ? payload.sub.trim() : null;
+  const jwtExpMs =
+    typeof payload?.exp === "number" ? payload.exp * 1000 : Date.now() + 60 * 60 * 1000;
+  const expiresAtMs = Math.max(jwtExpMs, Date.now() + REVOKED_TTL_MS);
+
+  return {
+    primaryKey: sessionKey || tokenKey,
+    keys: sessionKey ? [sessionKey, tokenKey] : [tokenKey],
+    userId,
+    expiresAtMs,
+  };
+}
 
 /**
  * Validates whether an authenticated user possesses administrative authorization.
@@ -65,11 +113,121 @@ export function cacheAdminSession(token: string, user: User, ttlMs: number = CAC
 }
 
 /**
- * Revokes and deletes a cached session token upon logout.
+ * Revokes and deletes a cached session token in-memory upon logout.
+ * Stores only SHA-256 digests in the in-memory revocation map.
  */
 export function invalidateAdminSession(token?: string | null) {
   if (!token) return;
   tokenCache.delete(token);
+  const { primaryKey, keys, expiresAtMs } = getSessionRevocationInfo(token);
+  for (const key of keys) {
+    revokedTokens.set(key, expiresAtMs);
+  }
+  if (revokedTokens.size > 200) {
+    const now = Date.now();
+    for (const [key, exp] of revokedTokens.entries()) {
+      if (exp <= now) {
+        revokedTokens.delete(key);
+      }
+    }
+  }
+  return primaryKey;
+}
+
+/**
+ * Persists session revocation in Supabase Postgres so all serverless instances,
+ * restarts, and /api/admin/refresh/ calls immediately reject the revoked session.
+ * Never stores raw access or refresh tokens.
+ */
+export async function revokeAdminSessionDurably(
+  token?: string | null,
+  reason: string = "explicit_logout"
+): Promise<{ ok: boolean; error?: string }> {
+  if (!token) return { ok: true };
+  invalidateAdminSession(token);
+  const { primaryKey, userId, expiresAtMs } = getSessionRevocationInfo(token);
+  try {
+    const { error } = await supabaseServer
+      .from("revoked_admin_sessions")
+      .upsert(
+        {
+          revocation_key: primaryKey,
+          user_id: userId,
+          reason,
+          revoked_at: new Date().toISOString(),
+          expires_at: new Date(expiresAtMs).toISOString(),
+        },
+        { onConflict: "revocation_key" }
+      );
+    if (error) {
+      console.error("Failed to persist admin session revocation:", error.message);
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  } catch (err: any) {
+    const msg = err?.message || String(err);
+    console.error("Unexpected error persisting admin session revocation:", msg);
+    return { ok: false, error: msg };
+  }
+}
+
+/**
+ * Checks both in-memory and shared durable Supabase Postgres revocation state.
+ * Fails closed (unavailable: true) if the shared revocation store errors.
+ */
+export async function checkAdminSessionRevocation(
+  token: string
+): Promise<{ revoked: boolean; unavailable?: boolean }> {
+  if (!token) return { revoked: false };
+  const { keys } = getSessionRevocationInfo(token);
+  const now = Date.now();
+
+  for (const key of keys) {
+    const revokedUntil = revokedTokens.get(key);
+    if (revokedUntil !== undefined) {
+      if (revokedUntil > now) {
+        return { revoked: true };
+      }
+      revokedTokens.delete(key);
+    }
+  }
+
+  try {
+    const fromFn = (supabaseServer as any)?.from;
+    if (typeof fromFn !== "function") return { revoked: false };
+    const query = fromFn.call(supabaseServer, "revoked_admin_sessions");
+    if (!query || typeof query.select !== "function") return { revoked: false };
+
+    const { data, error } = await query
+      .select("revocation_key, expires_at")
+      .in("revocation_key", keys)
+      .gt("expires_at", new Date(now).toISOString())
+      .limit(1);
+
+    if (error) {
+      console.error("Revocation store query failed (fail-closed):", error.message);
+      return { revoked: false, unavailable: true };
+    }
+
+    if (Array.isArray(data) && data.length > 0) {
+      const expMs = Date.parse(data[0].expires_at) || now + REVOKED_TTL_MS;
+      for (const key of keys) {
+        revokedTokens.set(key, expMs);
+      }
+      tokenCache.delete(token);
+      return { revoked: true };
+    }
+  } catch (err: any) {
+    console.error("Revocation store check threw (fail-closed):", err?.message || err);
+    return { revoked: false, unavailable: true };
+  }
+
+  return { revoked: false };
+}
+
+export async function isAdminSessionRevoked(token: string): Promise<boolean> {
+  const status = await checkAdminSessionRevocation(token);
+  return status.revoked;
 }
 
 // Prune expired cache entries periodically
@@ -273,10 +431,56 @@ export async function requireAdmin(request: Request): Promise<AdminAuthResult> {
       };
     }
 
-    // Fast Path: Check memory cache to avoid 500ms network roundtrip to Supabase
+    const jwtPayload = decodeJwtPayload(token);
+    if (!jwtPayload) {
+      return {
+        authenticated: false,
+        response: NextResponse.json(
+          { error: "Unauthorized. Invalid or expired session." },
+          { status: 401 }
+        ),
+      };
+    }
+
+    const revocationStatus = await checkAdminSessionRevocation(token);
+    if (revocationStatus.unavailable) {
+      return {
+        authenticated: false,
+        response: NextResponse.json(
+          { error: "Session verification temporarily unavailable. Please retry." },
+          { status: 503 }
+        ),
+      };
+    }
+    if (revocationStatus.revoked) {
+      tokenCache.delete(token);
+      return {
+        authenticated: false,
+        response: NextResponse.json(
+          { error: "Unauthorized. Session has been revoked." },
+          { status: 401 }
+        ),
+      };
+    }
+
+    // Fast Path: Check memory cache to avoid 500ms network roundtrip to Supabase,
+    // while strictly enforcing the JWT's actual exp claim.
     const now = Date.now();
     const cached = tokenCache.get(token);
-    if (cached && cached.expiresAt > now) {
+    let jwtExpired = false;
+    try {
+      const parts = token.split(".");
+      if (parts.length === 3) {
+        const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+        if (typeof payload?.exp === "number" && payload.exp * 1000 <= now) {
+          jwtExpired = true;
+        }
+      }
+    } catch {}
+
+    if (jwtExpired) {
+      tokenCache.delete(token);
+    } else if (cached && cached.expiresAt > now) {
       if (!isAuthorizedAdmin(cached.user)) {
         return {
           authenticated: false,

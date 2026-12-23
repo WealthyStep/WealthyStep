@@ -123,7 +123,7 @@ export async function POST(request: Request) {
 
     const recordId = `WS-LIP-${Date.now().toString(36).toUpperCase()}`;
     let proposalId = recordId;
-    let persistedVia = "primary_db";
+    const persistedVia = "primary_db";
 
     // 5. Offload binary attachments to Backblaze B2 (saves 99.9% Supabase free storage quota)
     const [
@@ -156,6 +156,7 @@ export async function POST(request: Request) {
       const { data: inserted, error: dbError } = await supabaseServer
         .from("life_insurance_proposals")
         .insert({
+          proposal_ref: proposalId,
           full_name: sanitized.fullName,
           proposer_email: sanitized.proposerEmail,
           proposer_mobile: sanitized.proposerMobile,
@@ -216,11 +217,8 @@ export async function POST(request: Request) {
 
           consent_contact_accepted: Boolean(sanitized.consentContactAccepted),
           consent_disclosure_accepted: Boolean(sanitized.consentDisclosureAccepted),
-          status: "New",
-          priority: "Medium",
-          admin_notes: "",
-          followup_notes: [],
-          source: "Life Insurance Form",
+          status: "new",
+          notes: [],
           ip_address: ipAddress,
           user_agent: userAgent,
           created_at: submissionTime,
@@ -237,14 +235,31 @@ export async function POST(request: Request) {
         proposalId = inserted.id;
       }
     } catch (dbErr: any) {
-      console.warn(
-        "Supabase primary insertion warning for Life Insurance (falling back to audit log storage):",
-        dbErr?.message || dbErr
+      console.error("Primary life_insurance_proposals insert failed:", dbErr?.message || dbErr);
+      await recordAuditLog({
+        actor: "system",
+        action: "LIFE_INSURANCE_PERSISTENCE_FAILED",
+        targetType: "life_insurance_proposal",
+        targetId: proposalId,
+        result: "failure",
+        details: {
+          errorCode: dbErr?.code || "DB_INSERT_ERROR",
+          errorMessage: dbErr?.message || "Primary table insert failed",
+        },
+        ipAddress,
+      }).catch(() => {});
+
+      return NextResponse.json(
+        {
+          error:
+            "We could not durably save your life insurance proposal right now. Your form details are preserved—please retry in a moment.",
+          retryable: true,
+        },
+        { status: 503 }
       );
-      persistedVia = "audit_log_fallback";
     }
 
-    // 6. Record in Audit Log (Full payload with B2 file keys so fallback dashboard has 100% of fields)
+    // 6. Record sanitized operational audit event after durable primary DB persistence
     try {
       await recordAuditLog({
         actor: sanitized.proposerEmail || "applicant",
@@ -252,15 +267,8 @@ export async function POST(request: Request) {
         targetType: "life_insurance_proposal",
         targetId: proposalId,
         details: {
-          ...sanitized,
-          nomineeAddress: resolvedNomineeAddress,
-          aadharFiles: uploadedAadharFiles,
-          panFiles: uploadedPanFiles,
-          selfieFiles: uploadedSelfieFiles,
-          chequeFiles: uploadedChequeFiles,
-          companyIdFiles: uploadedCompanyIdFiles,
-          payslipFiles: uploadedPayslipFiles,
-          otherFiles: uploadedOtherFiles,
+          fullName: sanitized.fullName,
+          employmentType: sanitized.employmentType,
           persistedVia,
           submissionTime,
         },

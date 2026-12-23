@@ -7,23 +7,87 @@ if (typeof window !== "undefined") {
 
 export interface AuditLogEntry {
   actor: string; // e.g. admin email or 'client:uuid' or 'system'
-  action: string; // e.g. 'CLIENT_CREATED', 'DOCUMENT_UPLOADED', 'DOCUMENT_DOWNLOADED', 'OTP_REQUESTED'
-  targetType: "client" | "document" | "otp" | "session" | "auth" | "system" | "program_participants" | "health_insurance_proposals" | "bse_star_mf_accounts" | "bse_star_mf_account" | "mutual_fund_account" | "mutual_fund_accounts" | "mutual_funds_account" | "life_insurance_proposals" | "life_insurance_proposal";
+  actorId?: string | null;
+  actorRole?: string | null;
+  action: string; // e.g. 'ADMIN_LOGIN_SUCCESS', 'CLIENT_CREATED', 'DOCUMENT_DOWNLOADED'
+  module?: string | null;
+  targetType:
+    | "client"
+    | "document"
+    | "otp"
+    | "session"
+    | "auth"
+    | "system"
+    | "program_participants"
+    | "health_insurance_proposals"
+    | "health_insurance_proposal"
+    | "bse_star_mf_accounts"
+    | "bse_star_mf_account"
+    | "mutual_fund_account"
+    | "mutual_fund_accounts"
+    | "mutual_funds_account"
+    | "life_insurance_proposals"
+    | "life_insurance_proposal";
   targetId?: string | null;
+  result?: "success" | "failure" | "denied";
+  correlationId?: string | null;
+  userAgent?: string | null;
   details?: Record<string, any>;
   ipAddress?: string | null;
 }
 
-let lastPruneTime = 0;
-const PRUNE_INTERVAL_MS = 6 * 60 * 60 * 1000; // Run background prune at most once every 6 hours
+// Actions that must NEVER be deleted by any retention or manual purge operation:
+// 1. Form submission fallback records
+// 2. Audit purge history events (immutable purge control trail)
+const PROTECTED_AUDIT_ACTIONS =
+  "(LIFE_INSURANCE_PROPOSAL_SUBMITTED,HEALTH_INSURANCE_PROPOSAL,HEALTH_INSURANCE_PROPOSAL_RECEIVED,BSE_STAR_MF_APPLICATION_SUBMITTED,MUTUAL_FUNDS_ACCOUNT_SUBMITTED,PARTICIPANT_SUBMISSION,AUDIT_LOGS_PURGED)";
 
-const PROTECTED_FORM_ACTIONS =
-  "(LIFE_INSURANCE_PROPOSAL_SUBMITTED,HEALTH_INSURANCE_PROPOSAL,HEALTH_INSURANCE_PROPOSAL_RECEIVED,BSE_STAR_MF_APPLICATION_SUBMITTED,MUTUAL_FUNDS_ACCOUNT_SUBMITTED,PARTICIPANT_SUBMISSION)";
+const SENSITIVE_KEY_PATTERN =
+  /password|secret|token|otp|aadhar|aadhaar|pan|pan_number|panNumber|bank_account|bankAccount|account_number|accountNumber|ifsc|refresh_token|access_token/i;
+
+export function extractRequestMetadata(request: Request): {
+  ipAddress: string;
+  userAgent: string;
+} {
+  const forwarded = request.headers.get("x-forwarded-for");
+  const realIp = request.headers.get("x-real-ip");
+  const ipAddress = (forwarded ? forwarded.split(",")[0]?.trim() : realIp?.trim()) || "unknown";
+  const userAgent = request.headers.get("user-agent") || "unknown";
+  return { ipAddress, userAgent };
+}
+
+export function sanitizeAuditDetails(details?: Record<string, any>): Record<string, any> {
+  if (!details || typeof details !== "object") return {};
+  const sanitizeValue = (val: any): any => {
+    if (Array.isArray(val)) {
+      return val.map((item) =>
+        item && typeof item === "object" ? sanitizeAuditDetails(item) : item
+      );
+    }
+    if (val && typeof val === "object") {
+      return sanitizeAuditDetails(val);
+    }
+    return val;
+  };
+
+  const sanitized: Record<string, any> = {};
+  for (const [k, v] of Object.entries(details)) {
+    if (SENSITIVE_KEY_PATTERN.test(k)) {
+      if (typeof v === "string" && v.length > 4) {
+        sanitized[k] = `[REDACTED:${v.slice(-4)}]`;
+      } else {
+        sanitized[k] = "[REDACTED]";
+      }
+    } else {
+      sanitized[k] = sanitizeValue(v);
+    }
+  }
+  return sanitized;
+}
 
 /**
- * Automatically purges old audit logs, expired/verified OTP requests, and expired sessions
- * to keep database storage clean, secure, and well within the free 500MB tier forever.
- * Never deletes form submission fallback records stored in audit_logs.
+ * Explicit administrative purge ONLY (never triggered automatically).
+ * Preserves form submission fallback records and AUDIT_LOGS_PURGED control-trail events.
  */
 export async function pruneOldAuditLogs(retentionDays: number = 30): Promise<{
   deletedAuditLogs: number;
@@ -39,13 +103,12 @@ export async function pruneOldAuditLogs(retentionDays: number = 30): Promise<{
     let sessionCount = 0;
 
     if (retentionDays === 0) {
-      // Wipe non-submission audit records, ALL OTP requests, and ALL sessions
       const [auditRes, otpRes, sessionRes] = await Promise.all([
         supabaseServer
           .from("audit_logs")
           .delete({ count: "exact" })
           .lte("created_at", nowIso)
-          .not("action", "in", PROTECTED_FORM_ACTIONS),
+          .not("action", "in", PROTECTED_AUDIT_ACTIONS),
         supabaseServer.from("otp_requests").delete({ count: "exact" }).lte("created_at", nowIso),
         supabaseServer.from("verified_sessions").delete({ count: "exact" }).lte("created_at", nowIso),
       ]);
@@ -54,19 +117,14 @@ export async function pruneOldAuditLogs(retentionDays: number = 30): Promise<{
       otpCount = otpRes.count || 0;
       sessionCount = sessionRes.count || 0;
     } else {
-      // Aged Retention: Delete audit logs older than cutoff (excluding form submissions), plus ALL expired/consumed OTPs and sessions
       const [auditRes, expiredOtpRes, verifiedOtpRes, expiredSessionRes] = await Promise.all([
-        // 1. Audit logs older than cutoff date (protecting form submission records)
         supabaseServer
           .from("audit_logs")
           .delete({ count: "exact" })
           .lt("created_at", cutoffDate)
-          .not("action", "in", PROTECTED_FORM_ACTIONS),
-        // 2. OTPs that are past their 5-minute expiry time
+          .not("action", "in", PROTECTED_AUDIT_ACTIONS),
         supabaseServer.from("otp_requests").delete({ count: "exact" }).lt("expires_at", nowIso),
-        // 3. OTPs that were already verified/used
         supabaseServer.from("otp_requests").delete({ count: "exact" }).eq("verified", true),
-        // 4. Client session tokens that are past their 15-minute expiry
         supabaseServer.from("verified_sessions").delete({ count: "exact" }).lt("expires_at", nowIso),
       ]);
 
@@ -81,33 +139,53 @@ export async function pruneOldAuditLogs(retentionDays: number = 30): Promise<{
       deletedSessions: sessionCount,
     };
   } catch (err) {
-    console.error("Failed to prune old audit logs, OTPs, and sessions:", err);
+    console.error("Failed to purge old audit logs, OTPs, and sessions:", err);
     return { deletedAuditLogs: 0, deletedOtps: 0, deletedSessions: 0 };
   }
 }
 
 /**
  * Inserts an entry into the audit_logs table for administrative compliance and tracking.
+ * Automatic 30-day audit log deletion is permanently disabled.
  */
-export async function recordAuditLog(entry: AuditLogEntry): Promise<void> {
+export async function recordAuditLog(entry: AuditLogEntry): Promise<{ ok: boolean; error?: string }> {
   try {
-    await supabaseServer.from("audit_logs").insert({
+    // Preserve full payload for *_SUBMITTED fallback rows if needed, otherwise redact sensitive fields
+    const isFormSubmissionFallback =
+      entry.details?.persistedVia === "audit_log_fallback" ||
+      entry.action.endsWith("_SUBMITTED") ||
+      entry.action === "PARTICIPANT_SUBMISSION";
+
+    const safeDetails = isFormSubmissionFallback
+      ? entry.details || {}
+      : sanitizeAuditDetails(entry.details);
+
+    const enrichedDetails = {
+      ...safeDetails,
+      ...(entry.actorId ? { actorId: entry.actorId } : {}),
+      ...(entry.actorRole ? { actorRole: entry.actorRole } : {}),
+      ...(entry.module ? { module: entry.module } : {}),
+      ...(entry.result ? { result: entry.result } : {}),
+      ...(entry.correlationId ? { correlationId: entry.correlationId } : {}),
+      ...(entry.userAgent ? { userAgent: entry.userAgent.slice(0, 200) } : {}),
+    };
+
+    const { error } = await supabaseServer.from("audit_logs").insert({
       actor: entry.actor,
       action: entry.action,
       target_type: entry.targetType,
       target_id: entry.targetId || null,
-      details: entry.details || {},
+      details: enrichedDetails,
       ip_address: entry.ipAddress || null,
     });
 
-    // Opportunistic automatic cleanup: triggers every 6 hours in background
-    const now = Date.now();
-    if (now - lastPruneTime > PRUNE_INTERVAL_MS) {
-      lastPruneTime = now;
-      pruneOldAuditLogs(30).catch(() => {});
+    if (error) {
+      console.error("Failed to write audit log:", error.message);
+      return { ok: false, error: error.message };
     }
-  } catch (err) {
-    // Non-blocking catch to prevent audit failure from breaking user flows
+    return { ok: true };
+  } catch (err: any) {
     console.error("Failed to write audit log:", err);
+    return { ok: false, error: err?.message || "Audit write failed" };
   }
 }

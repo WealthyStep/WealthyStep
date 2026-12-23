@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { supabaseServer } from "@/lib/supabase-server";
-import { recordAuditLog } from "@/lib/audit";
+import { recordAuditLog, extractRequestMetadata } from "@/lib/audit";
 import { normalizeMobile, isValidEmail, STATUS_OPTIONS, ParticipantStatus } from "@/lib/feedback-validation";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +30,16 @@ export async function GET(
         .single();
 
       if (auditRow?.details) {
+        const meta = extractRequestMetadata(request);
+        await recordAuditLog({
+          actor: auth.user.email || "admin",
+          actorId: auth.user.id,
+          action: "PROGRAM_PARTICIPANT_VIEWED",
+          targetType: "program_participants",
+          targetId: params.id,
+          ipAddress: meta.ipAddress,
+          userAgent: meta.userAgent,
+        });
         return NextResponse.json({
           success: true,
           participant: {
@@ -46,6 +56,16 @@ export async function GET(
       );
     }
 
+    const meta = extractRequestMetadata(request);
+    await recordAuditLog({
+      actor: auth.user.email || "admin",
+      actorId: auth.user.id,
+      action: "PROGRAM_PARTICIPANT_VIEWED",
+      targetType: "program_participants",
+      targetId: params.id,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+    });
     return NextResponse.json({ success: true, participant });
   } catch (err: any) {
     console.error("Error in GET /api/admin/program-participants/[id]:", err);
@@ -149,6 +169,18 @@ export async function PATCH(
         .update({ details: updatedDetails })
         .eq("id", params.id);
 
+      await recordAuditLog({
+        actor: auth.user.email || "admin",
+        actorId: auth.user.id,
+        action: "PROGRAM_PARTICIPANT_UPDATED",
+        module: "participants",
+        targetType: "program_participants",
+        targetId: params.id,
+        result: "success",
+        ipAddress,
+        details: { persistedVia: "audit_log_fallback", updates },
+      });
+
       return NextResponse.json({
         success: true,
         message: "Participant updated successfully.",
@@ -222,8 +254,12 @@ export async function DELETE(
       .select("id");
 
     if (error || !deletedRows || deletedRows.length === 0) {
-      // Attempt delete from audit_logs fallback
-      await supabaseServer.from("audit_logs").delete().eq("id", params.id);
+      // Delete ONLY the submission fallback row (preserve historical _UPDATED/_VIEWED audit trail)
+      await supabaseServer
+        .from("audit_logs")
+        .delete()
+        .eq("id", params.id)
+        .eq("action", "PARTICIPANT_SUBMISSION");
     }
 
     await recordAuditLog({
